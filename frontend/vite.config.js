@@ -1,7 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-const API_URL = process.env.VITE_API_URL || 'http://localhost:10000';
+const BACKEND_PORT = process.env.BACKEND_PORT || process.env.PORT || 5000;
+const API_URL = process.env.VITE_API_URL || `http://localhost:${BACKEND_PORT}`;
 
 export default defineConfig({
   plugins: [react()],
@@ -12,8 +13,25 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:10000',
+        target: `http://localhost:${BACKEND_PORT}`,
         changeOrigin: true,
+      },
+      '/socket.io': {
+        target: `http://localhost:${BACKEND_PORT}`,
+        ws: true,
+        changeOrigin: true,
+      },
+    },
+  },
+  build: {
+    chunkSizeWarningLimit: 1500,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vendor: ['react', 'react-dom', 'react-router-dom'],
+          recharts: ['recharts'],
+          socket: ['socket.io-client'],
+        },
       },
     },
   },

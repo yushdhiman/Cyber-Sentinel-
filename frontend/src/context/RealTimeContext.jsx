@@ -14,13 +14,10 @@ const getSocketUrl = () => {
   if (import.meta.env.VITE_API_URL && import.meta.env.VITE_API_URL !== '/api') {
     return import.meta.env.VITE_API_URL.replace(/\/api$/, '');
   }
-  if (import.meta.env.DEV) {
-    return 'http://localhost:5000';
-  }
   if (typeof window !== 'undefined' && window.location.origin) {
     return window.location.origin;
   }
-  return '';
+  return 'http://localhost:5000';
 };
 
 const SOCKET_URL = getSocketUrl();
@@ -59,7 +56,7 @@ export function RealTimeProvider({ children }) {
   const { token } = useAuth();
   const socketRef = useRef(null);
   const [connected, setConnected] = useState(false);
-  const [connectionState, setConnectionState] = useState('connecting'); // 'connected' | 'connecting' | 'reconnecting'
+  const [connectionState, setConnectionState] = useState(token ? 'connecting' : 'disconnected'); // 'connected' | 'connecting' | 'reconnecting' | 'disconnected' | 'auth_error'
 
   // ── Shared Real-Time State (Strictly telemetry-driven, no mocked initial values) ──
   const [systemMetrics, setSystemMetrics] = useState(INITIAL_SYSTEM_METRICS); // CPU, RAM, threat score
@@ -76,9 +73,13 @@ export function RealTimeProvider({ children }) {
 
   const [latencyMs, setLatencyMs] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const soundEnabledRef = useRef(soundEnabled);
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
 
   function playCyberAlertBeep() {
-    if (!soundEnabled) return;
+    if (!soundEnabledRef.current) return;
     try {
       const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const osc = audioCtx.createOscillator();
@@ -104,13 +105,34 @@ export function RealTimeProvider({ children }) {
     setBlockedCount(prev => prev + 1);
   }, []);
 
-  const simulateAttackWave = useCallback((count = 3) => {
+  const simulateAttackWave = useCallback((options = 3) => {
     if (socketRef.current && connected) {
-      socketRef.current.emit('attack:simulate', { count });
+      const payload = typeof options === 'number' ? { count: options } : (options || { count: 3 });
+      socketRef.current.emit('attack:simulate', payload);
     } else {
       console.warn('[RealTime] Simulation requires an active WebSocket telemetry connection to the backend engine.');
     }
   }, [connected]);
+
+  const resetThreats = useCallback(async () => {
+    if (socketRef.current && connected) {
+      socketRef.current.emit('attack:reset');
+    }
+    try {
+      const axios = (await import('axios')).default;
+      const apiUrl = (import.meta.env.VITE_API_URL && import.meta.env.VITE_API_URL !== '/api')
+        ? import.meta.env.VITE_API_URL
+        : 'http://localhost:5000/api';
+      await axios.post(`${apiUrl}/incidents/reset`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      }).catch(() => {});
+    } catch (_) {}
+    setAttackFeed([]);
+    setLiveAttackCount(0);
+    setBlockedCount(0);
+    setAttacksPerMinute(0);
+    setTimeline(INITIAL_TIMELINE);
+  }, [connected, token]);
 
   // Track attacks per minute using a sliding window
   const attackTimestamps = useRef([]);
@@ -122,7 +144,11 @@ export function RealTimeProvider({ children }) {
 
   useEffect(() => {
     // Only connect when authenticated
-    if (!token) return;
+    if (!token) {
+      setConnected(false);
+      setConnectionState('disconnected');
+      return;
+    }
 
     let socket = null;
     let active = true;
@@ -132,7 +158,10 @@ export function RealTimeProvider({ children }) {
       setConnectionState('connecting');
 
       socket = io(SOCKET_URL, {
-        auth: { token },
+        auth: (cb) => {
+          const currentToken = localStorage.getItem('cs_token') || token;
+          cb({ token: currentToken });
+        },
         transports: ['websocket', 'polling'],
         reconnection: true,
         reconnectionAttempts: Infinity,
@@ -157,16 +186,50 @@ export function RealTimeProvider({ children }) {
         }, 3000);
       });
 
-      socket.on('disconnect', () => {
+      socket.on('disconnect', (reason) => {
         setConnected(false);
-        setConnectionState('reconnecting');
+        if (reason === 'io server disconnect' || reason === 'io client disconnect') {
+          setConnectionState('disconnected');
+        } else {
+          setConnectionState('reconnecting');
+        }
         if (pingInterval) clearInterval(pingInterval);
-        console.log('[WS] Disconnected — attempting reconnect...');
+        console.log('[WS] Disconnected —', reason);
       });
 
-      socket.on('connect_error', (err) => {
+      socket.on('connect_error', async (err) => {
         console.warn('[WS] Telemetry link retry:', err?.message || err);
-        setConnectionState('connecting');
+        const errMsg = (err?.message || '').toLowerCase();
+        if (errMsg.includes('auth') || errMsg.includes('token') || errMsg.includes('unauthorized') || errMsg.includes('forbidden')) {
+          setConnectionState('auth_error');
+
+          // Attempt transparent token refresh if refresh token is available
+          const refreshToken = localStorage.getItem('cs_refresh_token');
+          if (refreshToken && !socket._isRefreshingToken) {
+            socket._isRefreshingToken = true;
+            try {
+              const axios = (await import('axios')).default;
+              const apiUrl = (import.meta.env.VITE_API_URL && import.meta.env.VITE_API_URL !== '/api')
+                ? import.meta.env.VITE_API_URL
+                : 'http://localhost:5000/api';
+              const { data } = await axios.post(`${apiUrl}/auth/refresh`, { refreshToken });
+              if (data?.token) {
+                localStorage.setItem('cs_token', data.token);
+                if (data.refreshToken) {
+                  localStorage.setItem('cs_refresh_token', data.refreshToken);
+                }
+                socket.auth = { token: data.token };
+                socket._isRefreshingToken = false;
+                socket.connect();
+                return;
+              }
+            } catch (_) {
+              socket._isRefreshingToken = false;
+            }
+          }
+        } else {
+          setConnectionState('connecting');
+        }
       });
 
       // ── REAL-TIME EVENTS ──
@@ -265,8 +328,9 @@ export function RealTimeProvider({ children }) {
       }
       socketRef.current = null;
       setConnected(false);
+      setConnectionState('disconnected');
     };
-  }, [token, updateApm, soundEnabled]);
+  }, [token]);
 
   // APM decay timer
   useEffect(() => {
@@ -295,6 +359,7 @@ export function RealTimeProvider({ children }) {
     setSoundEnabled,
     blockIp,
     simulateAttackWave,
+    resetThreats,
   };
 
   return (

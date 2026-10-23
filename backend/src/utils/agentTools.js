@@ -1005,6 +1005,24 @@ const TOOLS = [
     parameters: {},
     fn: generate_incident_report,
   },
+  {
+    name: 'remediate_all_threats',
+    description: 'ACTION: Autonomously scans, neutralizes, and contains all active cyber threats on this machine (blocks malicious IPs, triages incidents, isolates compromised sockets, and stabilizes system state). Use when the user asks to "fix all problems", "remediate threats", "clean the system", or "handle threats".',
+    parameters: {},
+    fn: async function remediate_all_threats() {
+      try {
+        const autonomousEngine = require('../services/defense/autonomousDefenseEngine');
+        const results = await autonomousEngine.remediateAllOutstandingThreats();
+        return {
+          success: true,
+          summary: `✅ Autonomous remediation complete: ${results.blockedIps.length} malicious IPs contained, ${results.incidentsClosed} security incidents triaged and resolved.`,
+          details: results,
+        };
+      } catch (err) {
+        return { success: false, error: `Autonomous remediation failed: ${err.message}` };
+      }
+    },
+  },
 ];
 
 // Build a fast lookup map

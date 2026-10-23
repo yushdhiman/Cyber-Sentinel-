@@ -56,7 +56,15 @@ router.get('/:id/timeline/verify', requireAuth, (req, res) => incidentController
 // Reject any deletion or modification of historical timeline audit records (Fail Closed / 405 Method Not Allowed)
 router.put('/:id/timeline/:eventId', requireAuth, (req, res) => incidentController.rejectTimelineMutation(req, res));
 router.patch('/:id/timeline/:eventId', requireAuth, (req, res) => incidentController.rejectTimelineMutation(req, res));
-router.delete('/:id/timeline/:eventId', requireAuth, (req, res) => incidentController.rejectTimelineMutation(req, res));
-router.delete('/:id/timeline', requireAuth, (req, res) => incidentController.rejectTimelineMutation(req, res));
+// ── 11. Reset / Purge Incident Records (Local Host Monitoring Mode) ──
+const { clearAllIncidentsAndBlocks } = require('../data/securityStore');
+router.post('/reset', requireAuth, (req, res) => {
+  try {
+    clearAllIncidentsAndBlocks();
+    res.json({ success: true, message: 'All incident records and temporary firewall blocks purged.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to reset incidents', detail: err.message });
+  }
+});
 
 module.exports = router;

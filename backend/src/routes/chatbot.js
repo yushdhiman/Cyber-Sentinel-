@@ -57,7 +57,10 @@ router.post('/message', async (req, res) => {
     const emitStep = _io
       ? (step) => {
           _io.emit(`agent:step:${sessionId}`, step);
-          _io.emit('agent:step', { sessionId, ...step });
+          if (clientSessionId) {
+            _io.emit(`agent:step:${clientSessionId}`, step);
+          }
+          _io.emit('agent:step', { sessionId, clientSessionId, ...step });
         }
       : null;
 

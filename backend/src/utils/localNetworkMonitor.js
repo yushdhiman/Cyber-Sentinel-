@@ -12,25 +12,23 @@
 const { exec } = require('child_process');
 const os = require('os');
 
-// Known suspicious ports and their associated attack types
+// Genuine suspicious / high-risk ports and their associated attack types
+// NOTE: Standard web ports (80, 443, 53) are normal for desktop browsing and are NOT in this list.
+// Standard web traffic is ONLY flagged if the remote IP matches a verified malicious IOC from ThreatFox.
 const SUSPICIOUS_PORTS = {
-  22:    { type: 'SSH Brute Force Probe', severity: 'HIGH', mitre: 'T1110.001 Brute Force: Password Guessing' },
   23:    { type: 'Telnet Unencrypted Access', severity: 'HIGH', mitre: 'T1021.004 Remote Services: SSH' },
-  25:    { type: 'SMTP Spam / Relay Attempt', severity: 'MEDIUM', mitre: 'T1566 Phishing' },
-  53:    { type: 'DNS Tunneling Probe', severity: 'MEDIUM', mitre: 'T1071.004 DNS Protocol Tunnel' },
-  80:    { type: 'HTTP Exploit Scan', severity: 'MEDIUM', mitre: 'T1190 Exploit Public-Facing Application' },
-  443:   { type: 'HTTPS C2 Beacon', severity: 'MEDIUM', mitre: 'T1071.001 Application Layer Protocol' },
   445:   { type: 'SMB / EternalBlue Probe', severity: 'CRITICAL', mitre: 'T1021.002 SMB/Windows Admin Shares' },
+  1337:  { type: 'Elite Hacker Shell / Backdoor', severity: 'CRITICAL', mitre: 'T1059 Command and Scripting Interpreter' },
   1433:  { type: 'MSSQL Injection Attempt', severity: 'HIGH', mitre: 'T1190 Exploit Public-Facing Application' },
-  1900:  { type: 'UPnP SSDP Reflection', severity: 'MEDIUM', mitre: 'T1498.002 Reflection Amplification' },
   3306:  { type: 'MySQL Unauthorized Access', severity: 'HIGH', mitre: 'T1190 Exploit Public-Facing Application' },
-  3389:  { type: 'RDP Brute Force', severity: 'CRITICAL', mitre: 'T1110.003 Password Spraying' },
-  4444:  { type: 'Metasploit Shell', severity: 'CRITICAL', mitre: 'T1059 Command and Scripting Interpreter' },
-  5900:  { type: 'VNC Remote Access', severity: 'HIGH', mitre: 'T1021.005 VNC' },
+  3389:  { type: 'RDP Exposure Probe', severity: 'CRITICAL', mitre: 'T1110.003 Password Spraying' },
+  4444:  { type: 'Metasploit Shell Listener', severity: 'CRITICAL', mitre: 'T1059 Command and Scripting Interpreter' },
+  5555:  { type: 'Android ADB / Trojan Probe', severity: 'HIGH', mitre: 'T1021 Remote Services' },
+  5900:  { type: 'VNC Remote Access Exposure', severity: 'HIGH', mitre: 'T1021.005 VNC' },
   6379:  { type: 'Redis Unauthorized Access', severity: 'HIGH', mitre: 'T1190 Exploit Public-Facing Application' },
-  8080:  { type: 'HTTP Alt-Port Proxy Probe', severity: 'MEDIUM', mitre: 'T1090.002 External Proxy' },
-  8443:  { type: 'HTTPS Alt-Port C2', severity: 'MEDIUM', mitre: 'T1071.001 Application Layer Protocol' },
+  6667:  { type: 'IRC Botnet C2 Channel', severity: 'CRITICAL', mitre: 'T1071 Application Layer Protocol' },
   27017: { type: 'MongoDB Unauthorized Access', severity: 'HIGH', mitre: 'T1190 Exploit Public-Facing Application' },
+  31337: { type: 'Back Orifice Trojan Probe', severity: 'CRITICAL', mitre: 'T1059 Command and Scripting Interpreter' },
 };
 
 // Country name → ISO code mapping (covers top threat-source countries)
@@ -116,7 +114,8 @@ function parseNetstatOutput(output) {
  */
 function getRealConnections() {
   return new Promise((resolve) => {
-    const cmd = 'netstat -ano -p TCP';
+    const isWin = os.platform() === 'win32';
+    const cmd = isWin ? 'netstat -ano -p TCP' : 'ss -tunap 2>/dev/null || netstat -tun 2>/dev/null || true';
     exec(cmd, { timeout: 8000, windowsHide: true }, (err, stdout) => {
       if (err || !stdout) {
         resolve([]);
@@ -128,18 +127,28 @@ function getRealConnections() {
 }
 
 /**
- * Get actual running process info for a PID using PowerShell
+ * Get actual running process info for a PID
  */
 function getProcessName(pid) {
   return new Promise((resolve) => {
     if (!pid) return resolve('Unknown');
-    exec(
-      `powershell -NoProfile -Command "Get-Process -Id ${pid} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name"`,
-      { timeout: 3000, windowsHide: true },
-      (err, stdout) => {
-        resolve(stdout?.trim() || 'Unknown');
-      }
-    );
+    if (os.platform() === 'win32') {
+      exec(
+        `powershell -NoProfile -Command "Get-Process -Id ${pid} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name"`,
+        { timeout: 3000, windowsHide: true },
+        (err, stdout) => {
+          resolve(stdout?.trim() || 'Unknown');
+        }
+      );
+    } else {
+      exec(
+        `ps -p ${pid} -o comm= 2>/dev/null`,
+        { timeout: 3000 },
+        (err, stdout) => {
+          resolve(stdout?.trim() || 'Unknown');
+        }
+      );
+    }
   });
 }
 
@@ -220,16 +229,19 @@ async function scanLocalConnections(iocPool = []) {
  */
 function getListeningPorts() {
   return new Promise((resolve) => {
-    exec('netstat -ano -p TCP | findstr LISTENING', { timeout: 6000, windowsHide: true }, (err, stdout) => {
+    const isWin = os.platform() === 'win32';
+    const cmd = isWin ? 'netstat -ano -p TCP' : 'ss -tln 2>/dev/null || netstat -tln 2>/dev/null || true';
+    exec(cmd, { timeout: 6000, windowsHide: true }, (err, stdout) => {
       if (err || !stdout) return resolve([]);
       const ports = [];
       const lines = stdout.split('\n');
       for (const line of lines) {
-        const m = line.trim().match(/TCP\s+\S+:(\d+)\s+\S+\s+LISTENING\s+(\d+)/i);
+        if (!line.includes('LISTEN')) continue;
+        const m = line.trim().match(/:(\d+)\s+.*(?:LISTEN|\b0\.0\.0\.0|\b::)/i) || line.trim().match(/TCP\s+\S+:(\d+)\s+\S+\s+LISTENING\s*(\d+)?/i);
         if (m) {
           const port = parseInt(m[1]);
-          const pid = parseInt(m[2]);
-          if (port > 0 && port < 65535) {
+          const pid = m[2] ? parseInt(m[2]) : null;
+          if (port > 0 && port < 65535 && !ports.some(p => p.port === port)) {
             ports.push({
               port,
               pid,
@@ -249,9 +261,13 @@ function getListeningPorts() {
  */
 function getConnectionCount() {
   return new Promise((resolve) => {
-    exec('netstat -ano -p TCP | findstr ESTABLISHED', { timeout: 5000, windowsHide: true }, (err, stdout) => {
+    const isWin = os.platform() === 'win32';
+    const cmd = isWin ? 'netstat -ano -p TCP' : 'ss -t 2>/dev/null || netstat -t 2>/dev/null || true';
+    exec(cmd, { timeout: 5000, windowsHide: true }, (err, stdout) => {
       if (err || !stdout) return resolve(0);
-      resolve(stdout.split('\n').filter(l => l.trim()).length);
+      const lines = stdout.split('\n');
+      const established = lines.filter(l => l.includes('ESTABLISHED') || l.includes('ESTAB'));
+      resolve(established.length);
     });
   });
 }

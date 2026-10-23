@@ -67,12 +67,46 @@ function getNetworkInterfaces() {
 }
 
 // ── Processes via systeminformation ──────────────────────────────────────────
-const SUSPICIOUS_PROCESS_NAMES = [
+const KNOWN_BENIGN_VENDORS = [
+  'omen', 'hp', 'intel', 'nvidia', 'amd', 'realtek', 'lenovo', 'dell', 'asus',
+  'microsoft', 'windows', 'system', 'idle', 'antimalware', 'msmpeng',
+  'chrome', 'msedge', 'firefox', 'brave', 'opera',
+  'code', 'node', 'git', 'npm', 'powershell', 'cmd', 'conhost', 'wt',
+  'explorer', 'svchost', 'taskmgr', 'searchhost', 'startmenuexperiencehost',
+  'discord', 'steam', 'spotify', 'slack', 'teams'
+];
+
+const KNOWN_ATTACK_TOOLS = [
   'mimikatz', 'nc', 'ncat', 'netcat', 'psexec', 'meterpreter',
   'cobaltstrike', 'beacon', 'powersploit', 'empire', 'nmap',
   'masscan', 'hydra', 'medusa', 'john', 'hashcat', 'sqlmap',
-  'metasploit', 'burpsuite', 'wireshark', 'tcpdump',
+  'metasploit', 'burpsuite', 'wireshark', 'tcpdump', 'responder', 'bloodhound'
 ];
+
+function isSuspiciousProcess(p) {
+  if (!p || !p.name) return false;
+  const rawName = p.name.replace(/.*[/\\]/, '').replace(/\.exe$/i, '').toLowerCase().trim();
+  if (!rawName) return false;
+
+  // Filter out any known benign background service or standard application
+  if (KNOWN_BENIGN_VENDORS.some(b => rawName === b || rawName.startsWith(b) || rawName.includes(b))) {
+    return false;
+  }
+
+  // Exact binary match for tools (e.g. 'nc', 'nmap', 'john')
+  if (KNOWN_ATTACK_TOOLS.includes(rawName)) {
+    return true;
+  }
+
+  // Word boundary or substring for longer distinct tool names (>= 6 chars)
+  for (const tool of KNOWN_ATTACK_TOOLS) {
+    if (tool.length >= 6 && rawName.includes(tool)) {
+      return true;
+    }
+  }
+
+  return false;
+}
 
 let cachedProcesses = [];
 let lastProcessFetch = 0;
@@ -85,19 +119,21 @@ async function getSuspiciousProcesses() {
   try {
     const procs = await si.processes();
     const all = procs.list || [];
-    // Processes using high CPU or flagged by name
+    // Only capture processes that are genuinely suspicious attack tools or extreme runaway CPU (>80% non-vendor)
     const suspicious = all.filter(p => {
-      const name = (p.name || '').toLowerCase();
-      return SUSPICIOUS_PROCESS_NAMES.some(s => name.includes(s))
-        || (p.cpu > 30 && !['system', 'idle', 'antimalware', 'msmpeng'].some(s => name.includes(s)));
+      const isSusp = isSuspiciousProcess(p);
+      const rawName = (p.name || '').toLowerCase();
+      const isExtremeCpu = p.cpu > 80 && !KNOWN_BENIGN_VENDORS.some(b => rawName.includes(b));
+      return isSusp || isExtremeCpu;
     }).slice(0, 10);
+
     cachedProcesses = suspicious.map(p => ({
       pid: p.pid,
       name: p.name,
       cpuPercent: Math.round(p.cpu || 0),
       memMb: Math.round((p.memVsz || 0) / 1024),
       command: p.command || p.name,
-      suspicious: SUSPICIOUS_PROCESS_NAMES.some(s => (p.name || '').toLowerCase().includes(s)),
+      suspicious: isSuspiciousProcess(p),
     }));
     return cachedProcesses;
   } catch {
@@ -165,77 +201,58 @@ function computeThreatScore(cpu, memory, adapters, disk, suspiciousProcs) {
   let score = 0;
   const findings = [];
 
-  // CPU
-  if (cpu.usagePercent > 90) {
-    score += 20;
-    findings.push({ id: 'cpu-critical', severity: 'CRITICAL', title: 'CPU Usage Critically High', detail: `CPU is at ${cpu.usagePercent}% — possible cryptominer, ransomware encryption, or runaway process.` });
-  } else if (cpu.usagePercent > 75) {
-    score += 10;
-    findings.push({ id: 'cpu-high', severity: 'HIGH', title: 'Elevated CPU Load', detail: `CPU at ${cpu.usagePercent}%. Monitor for unexpected background execution.` });
-  } else if (cpu.usagePercent > 50) {
-    score += 5;
-    findings.push({ id: 'cpu-medium', severity: 'MEDIUM', title: 'Moderate CPU Activity', detail: `CPU at ${cpu.usagePercent}%. Normal load active.` });
-  }
-
-  // Memory
-  if (memory.usagePercent > 96) {
-    score += 15;
-    findings.push({ id: 'ram-critical', severity: 'HIGH', title: 'Memory Exhaustion Warning', detail: `RAM usage at ${memory.usagePercent}% (${memory.usedMb}MB / ${memory.totalMb}MB). Potential memory pressure or injection activity.` });
-  } else if (memory.usagePercent > 85) {
-    score += 6;
-    findings.push({ id: 'ram-high', severity: 'MEDIUM', title: 'High Memory Allocation', detail: `RAM at ${memory.usagePercent}%. Active processes utilizing substantial memory.` });
-  }
-
-  // Disk
-  if (disk && disk.usagePercent > 95) {
-    score += 12;
-    findings.push({ id: 'disk-critical', severity: 'HIGH', title: 'Disk Nearly Full', detail: `${disk.mount} at ${disk.usagePercent}% (${disk.usedGb}GB / ${disk.totalGb}GB). Possible log flooding or ransomware file creation.` });
-  } else if (disk && disk.usagePercent > 80) {
-    score += 4;
-    findings.push({ id: 'disk-high', severity: 'MEDIUM', title: 'High Disk Usage', detail: `${disk.mount} at ${disk.usagePercent}%.` });
-  }
-
-  // Suspicious processes
+  // Suspicious processes (Highest weight)
   if (suspiciousProcs && suspiciousProcs.length > 0) {
     const definitelySuspicious = suspiciousProcs.filter(p => p.suspicious);
     if (definitelySuspicious.length > 0) {
-      score += 25;
-      findings.push({ id: 'proc-suspicious', severity: 'CRITICAL', title: `Suspicious Process Detected: ${definitelySuspicious[0].name}`, detail: `Process "${definitelySuspicious[0].name}" (PID: ${definitelySuspicious[0].pid}) matches known attack tool signature. CPU: ${definitelySuspicious[0].cpuPercent}%.` });
+      score += 40;
+      findings.push({
+        id: 'proc-suspicious',
+        severity: 'CRITICAL',
+        title: `Suspicious Process Detected: ${definitelySuspicious[0].name}`,
+        detail: `Process "${definitelySuspicious[0].name}" (PID: ${definitelySuspicious[0].pid}) matches known attack tool signature. CPU: ${definitelySuspicious[0].cpuPercent}%.`
+      });
     }
   }
 
-  // Network
-  const externalAdapters = adapters.filter(a => !a.internal);
-  if (externalAdapters.length > 5) {
+  // CPU Anomaly (Only extreme runaway loads)
+  if (cpu.usagePercent > 95) {
+    score += 25;
+    findings.push({ id: 'cpu-critical', severity: 'HIGH', title: 'CPU Usage Critically High (>95%)', detail: `CPU is at ${cpu.usagePercent}% — monitor for runaway processes or potential encryption burst.` });
+  } else if (cpu.usagePercent > 85) {
     score += 10;
-    findings.push({ id: 'net-many-ifaces', severity: 'HIGH', title: 'Multiple Network Adapters Active', detail: `${externalAdapters.length} external network interfaces detected. Verify all are authorized.` });
-  } else if (externalAdapters.length > 2) {
-    score += 4;
-    findings.push({ id: 'net-multi-iface', severity: 'LOW', title: 'Multi-homed Network Configuration', detail: `${externalAdapters.length} external adapters detected.` });
+    findings.push({ id: 'cpu-high', severity: 'MEDIUM', title: 'High CPU Load (>85%)', detail: `CPU at ${cpu.usagePercent}%.` });
   }
 
-  const vpnAdapter = adapters.find(a => /tun|wg|vpn|ppp|tap/i.test(a.name));
-  if (vpnAdapter) {
-    findings.push({ id: 'net-vpn', severity: 'LOW', title: 'VPN / Tunnel Interface Active', detail: `Interface "${vpnAdapter.name}" (${vpnAdapter.address}) is routing encrypted tunnel traffic.` });
-  }
-
-  // Uptime
-  const uptimeDays = Math.floor(os.uptime() / 86400);
-  if (uptimeDays > 180) {
+  // Memory Exhaustion
+  if (memory.usagePercent > 96) {
+    score += 20;
+    findings.push({ id: 'ram-critical', severity: 'HIGH', title: 'Memory Near Exhaustion (>96%)', detail: `RAM usage at ${memory.usagePercent}% (${memory.usedMb}MB / ${memory.totalMb}MB).` });
+  } else if (memory.usagePercent > 90) {
     score += 8;
-    findings.push({ id: 'uptime-stale', severity: 'HIGH', title: 'Extended Host Uptime (>6 Months)', detail: `Host uptime: ${uptimeDays} days. Kernel patches may be pending.` });
-  } else if (uptimeDays > 30) {
-    score += 3;
-    findings.push({ id: 'uptime-moderate', severity: 'LOW', title: 'Host Uptime > 30 Days', detail: `Host uptime: ${uptimeDays} days.` });
+    findings.push({ id: 'ram-high', severity: 'MEDIUM', title: 'High Memory Allocation (>90%)', detail: `RAM at ${memory.usagePercent}%.` });
   }
 
-  score += 6;
-  findings.push({ id: 'baseline', severity: 'LOW', title: 'Baseline Security Active', detail: 'Real-time telemetry and network connection monitoring active on your local machine.' });
+  // Disk Capacity
+  if (disk && disk.usagePercent > 96) {
+    score += 15;
+    findings.push({ id: 'disk-critical', severity: 'HIGH', title: 'System Drive Nearly Full (>96%)', detail: `${disk.mount} is at ${disk.usagePercent}% (${disk.usedGb}GB / ${disk.totalGb}GB).` });
+  }
+
+  // Baseline healthy finding if no critical anomalies
+  if (findings.length === 0) {
+    findings.push({
+      id: 'host-verified-clean',
+      severity: 'LOW',
+      title: 'Host Telemetry Baseline: SECURE',
+      detail: `Local machine ${os.hostname()} verified. 0 hostile processes and 0 rogue network sockets detected.`
+    });
+  }
 
   const finalScore = Math.min(100, Math.max(0, score));
   return {
     score: finalScore,
-    riskLevel: finalScore >= 70 ? 'CRITICAL' : finalScore >= 40 ? 'HIGH' : finalScore >= 20 ? 'MEDIUM' : 'LOW',
+    riskLevel: finalScore >= 70 ? 'CRITICAL' : finalScore >= 40 ? 'HIGH' : finalScore >= 20 ? 'ELEVATED' : 'SECURE',
     findings,
   };
 }

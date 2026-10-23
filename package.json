@@ -5,7 +5,7 @@
   "type": "commonjs",
   "scripts": {
     "dev:frontend": "vite frontend",
-    "dev:backend": "nodemon backend/src/server.js",
+    "dev:backend": "nodemon --config nodemon.json backend/src/server.js",
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
     "test": "node tests/run_all_tests.js",
     "test:all-suites": "node tests/run_all_tests.js",

@@ -51,12 +51,14 @@ export default function Incidents() {
     }
   }, []);
 
+  const isAdminOrAnalyst = ['ADMIN', 'SUPERADMIN', 'SOC_ANALYST', 'SENIOR_ANALYST', 'SECURITY_ENGINEER'].includes(String(user?.role || '').toUpperCase());
+
   useEffect(() => {
     fetchIncidents();
-    if (user?.role === 'admin' || user?.role === 'senior_analyst') {
+    if (isAdminOrAnalyst) {
       fetchAuditLogs();
     }
-  }, [fetchIncidents, fetchAuditLogs, user]);
+  }, [fetchIncidents, fetchAuditLogs, isAdminOrAnalyst]);
 
   const handleStatusChange = async (incidentId, newStatus) => {
     try {
@@ -183,7 +185,7 @@ export default function Incidents() {
           >
             ACTIVE INCIDENTS ({incidents.length})
           </button>
-          {(user?.role === 'admin' || user?.role === 'senior_analyst') && (
+          {isAdminOrAnalyst && (
             <button
               onClick={() => { setActiveTab('audit'); fetchAuditLogs(); }}
               style={{
@@ -281,6 +283,32 @@ export default function Incidents() {
                 }}
               >
                 Refresh
+              </button>
+
+              <button
+                onClick={async () => {
+                  try {
+                    await client.post('/incidents/reset');
+                    showToast('✓ All incident records purged');
+                    fetchIncidents();
+                    fetchAuditLogs();
+                  } catch (e) {
+                    showToast('Failed to reset incidents');
+                  }
+                }}
+                style={{
+                  background: 'rgba(255, 51, 102, 0.1)',
+                  border: '1px solid rgba(255, 51, 102, 0.35)',
+                  color: 'var(--accent-red)',
+                  padding: '8px 14px',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}
+                title="Purge all simulated and test incidents"
+              >
+                🔄 Purge Test Incidents
               </button>
             </div>
 

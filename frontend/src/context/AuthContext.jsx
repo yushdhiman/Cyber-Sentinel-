@@ -96,6 +96,20 @@ export function AuthProvider({ children }) {
     return data;
   }, []);
 
+  const updateAuthSession = useCallback((newToken, newRefreshToken = null, newUser = null) => {
+    if (newToken) {
+      localStorage.setItem('cs_token', newToken);
+      setToken(newToken);
+    }
+    if (newRefreshToken) {
+      localStorage.setItem('cs_refresh_token', newRefreshToken);
+    }
+    if (newUser) {
+      localStorage.setItem('cs_user', JSON.stringify(newUser));
+      setUser(newUser);
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     const refreshToken = localStorage.getItem('cs_refresh_token');
     try {
@@ -121,6 +135,7 @@ export function AuthProvider({ children }) {
       register, 
       logout, 
       updateProfile, 
+      updateAuthSession,
       verifyCode,
       forgotPassword,
       resetPassword

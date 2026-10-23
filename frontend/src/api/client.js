@@ -7,7 +7,7 @@ const getBaseUrl = () => {
 
 const client = axios.create({
   baseURL: getBaseUrl(),
-  timeout: 12000,
+  timeout: 30000,
 });
 
 client.interceptors.request.use((config) => {

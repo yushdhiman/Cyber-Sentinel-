@@ -25,6 +25,7 @@ const { runFileUploadSecurityTests } = require('./security/fileUploadSecurity.te
 const { runRateLimitingSecurityTests } = require('./security/rateLimiting.test');
 const { runRegressionAuditSecurityTests } = require('./security/regressionAudit.test');
 const { runAdversarialTestSuite } = require('./security/adversarialSuite.test');
+const { runAutonomousDefenseTests } = require('./security/autonomousDefense.test');
 
 const { runSocPipelineE2ETests } = require('./e2e/socPipelineE2E.test');
 
@@ -70,6 +71,7 @@ async function runAllSuites() {
         { name: 'Rate Limiting & DoS Protection', fn: runRateLimitingSecurityTests },
         { name: 'Security Audit Regression Suite', fn: runRegressionAuditSecurityTests },
         { name: 'Comprehensive Adversarial & Resilience Suite', fn: runAdversarialTestSuite },
+        { name: '24/7 Autonomous Background Cyber Defense', fn: runAutonomousDefenseTests },
       ],
     },
     {

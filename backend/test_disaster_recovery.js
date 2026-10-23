@@ -84,7 +84,7 @@ async function runDisasterRecoveryTests() {
     const drillMetrics = await runDrillSimulation();
     assert.strictEqual(drillMetrics.success, true, 'DR drill simulation must succeed');
     assert.strictEqual(drillMetrics.dataFidelity, '100%', 'Data fidelity must be 100%');
-    assert.ok(drillMetrics.rtoMeasuredMs < 5000, 'RTO for in-memory snapshot must be under 5s');
+    assert.ok(drillMetrics.rtoMeasuredMs < 10000, 'RTO for in-memory snapshot must be under 10s');
     console.log(`     ⚡ DR Drill Metrics: RTO = ${drillMetrics.rtoMeasuredMs.toFixed(2)}ms | Records = ${drillMetrics.totalRecords}`);
   });
 

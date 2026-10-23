@@ -244,45 +244,22 @@ The submitted payload represents a common web application security test. Without
   }
 
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `You are Cyber Sentinel, an expert SOC Analyst and Secure Coder. Analyze the following web security sandbox simulation details. Explain the mechanics of the submitted payload, why it succeeds or fails under the active configuration, the severity of the threat, and clear coding standards required to block it.
+    const { executeGeminiPrompt } = require('../services/ai/geminiClient');
+    const prompt = `You are Cyber Sentinel, an expert SOC Analyst and Secure Coder. Analyze the following web security sandbox simulation details. Explain the mechanics of the submitted payload, why it succeeds or fails under the active configuration, the severity of the threat, and clear coding standards required to block it.
 
 Vulnerability Type: ${type}
 Payload: ${payload}
 Security Enabled/WAF Active: ${securityEnabled ? 'Yes' : 'No'}
 
-Respond using professional security terminology with readable markdown layout.`
-                }
-              ]
-            }
-          ]
-        })
-      }
-    );
+Respond using professional security terminology with readable markdown layout.`;
 
-    if (response.ok) {
-      const data = await response.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) {
-        return res.json({ explanation: text });
-      }
+    const text = await executeGeminiPrompt(prompt, { timeoutMs: 12000 });
+    if (text) {
+      return res.json({ explanation: text });
     }
-
     res.json({ explanation: fallbackReport });
   } catch (error) {
-    console.error('Error generating sandbox AI explanation:', error);
+    console.error('Error generating sandbox AI explanation:', error.message);
     res.json({ explanation: fallbackReport });
   }
 });

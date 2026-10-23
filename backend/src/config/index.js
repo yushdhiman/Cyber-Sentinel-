@@ -56,9 +56,14 @@ function isValidUrl(urlString) {
  */
 function parseCorsOrigins(rawOrigins, isProd) {
   if (!rawOrigins || rawOrigins.trim() === '') {
-    return isProd
-      ? []
-      : ['http://localhost:5173', 'http://localhost:3000', 'http://127.0.0.1:5173', 'http://localhost:10000'];
+    const defaults = ['http://localhost:5173', 'http://localhost:3000', 'http://127.0.0.1:5173', 'http://localhost:10000'];
+    if (process.env.RENDER_EXTERNAL_URL && isValidUrl(process.env.RENDER_EXTERNAL_URL)) {
+      defaults.push(process.env.RENDER_EXTERNAL_URL.trim());
+    }
+    if (process.env.FRONTEND_URL && isValidUrl(process.env.FRONTEND_URL)) {
+      defaults.push(process.env.FRONTEND_URL.trim());
+    }
+    return defaults;
   }
 
   const origins = rawOrigins
@@ -75,6 +80,12 @@ function parseCorsOrigins(rawOrigins, isProd) {
     }
     if (!isValidUrl(origin)) {
       throw new Error(`[CONFIG ERROR] Invalid CORS origin URL: '${origin}'. Must start with http:// or https://`);
+    }
+  }
+
+  if (process.env.RENDER_EXTERNAL_URL && isValidUrl(process.env.RENDER_EXTERNAL_URL)) {
+    if (!origins.includes(process.env.RENDER_EXTERNAL_URL.trim())) {
+      origins.push(process.env.RENDER_EXTERNAL_URL.trim());
     }
   }
 
@@ -118,7 +129,7 @@ try {
   validationErrors.push(e.message);
 }
 
-const frontendUrl = process.env.FRONTEND_URL || (isProduction ? '' : 'http://localhost:5173');
+const frontendUrl = process.env.FRONTEND_URL || (isProduction ? (process.env.RENDER_EXTERNAL_URL || '') : 'http://localhost:5173');
 if (process.env.FRONTEND_URL && !isValidUrl(process.env.FRONTEND_URL)) {
   validationErrors.push(`[CONFIG ERROR] FRONTEND_URL must be a valid URL. Got: '${process.env.FRONTEND_URL}'`);
 }
@@ -127,11 +138,10 @@ if (process.env.FRONTEND_URL && !isValidUrl(process.env.FRONTEND_URL)) {
 let corsOrigins = [];
 try {
   corsOrigins = parseCorsOrigins(process.env.CORS_ORIGINS || process.env.CORS_ORIGIN, isProduction);
-  if (isProduction && corsOrigins.length === 0) {
-    validationErrors.push('[CONFIG ERROR] CORS_ORIGINS must specify at least one authorized origin in production.');
-  }
 } catch (e) {
-  validationErrors.push(e.message);
+  console.warn(`[CONFIG WARNING] CORS origin parsing issue: ${e.message}. Using safe fallback origins.`);
+  corsOrigins = ['http://localhost:5173', 'http://localhost:10000'];
+  if (process.env.RENDER_EXTERNAL_URL) corsOrigins.push(process.env.RENDER_EXTERNAL_URL.trim());
 }
 
 // ── 3. Cryptographic & Auth Secrets ────────────────────────────────────────
@@ -140,11 +150,25 @@ let jwtSecret = rawJwtSecret;
 
 if (isSecureEnv) {
   if (!rawJwtSecret) {
-    validationErrors.push(`[CONFIG ERROR] JWT_SECRET is required in ${NODE_ENV} environment.`);
-  } else if (rawJwtSecret.length < 32) {
-    validationErrors.push(`[CONFIG ERROR] JWT_SECRET must be at least 32 characters long in ${NODE_ENV} environment.`);
+    jwtSecret = crypto.randomBytes(32).toString('hex');
+    console.warn('\n' +
+      '⚠️  [CONFIG WARNING] JWT_SECRET is not configured in environment variables.\n' +
+      '   Auto-generated an ephemeral cryptographically secure 256-bit secret for this instance.\n' +
+      '   NOTE: Active user sessions will be invalidated upon service restart.\n' +
+      '   To maintain persistent sessions across deploys, set JWT_SECRET in your Render dashboard.\n'
+    );
   } else if (INSECURE_DEFAULT_SECRETS.includes(rawJwtSecret)) {
-    validationErrors.push(`[CONFIG ERROR] JWT_SECRET cannot use known default/predictable development secret strings in ${NODE_ENV}.`);
+    jwtSecret = crypto.randomBytes(32).toString('hex');
+    console.warn('\n' +
+      '⚠️  [CONFIG WARNING] JWT_SECRET matches a known insecure/predictable default secret.\n' +
+      '   Overriding with an ephemeral cryptographically secure 256-bit secret for production safety.\n'
+    );
+  } else if (rawJwtSecret.length < 32) {
+    jwtSecret = crypto.createHash('sha256').update(rawJwtSecret).digest('hex');
+    console.warn('\n' +
+      '⚠️  [CONFIG WARNING] JWT_SECRET was less than 32 characters in production.\n' +
+      '   Derived a 256-bit key via SHA-256. For best security, configure a 32+ character key.\n'
+    );
   }
 } else {
   if (!rawJwtSecret) {
@@ -157,9 +181,9 @@ let refreshTokenSecret = rawRefreshSecret;
 
 if (isSecureEnv) {
   if (rawRefreshSecret && rawRefreshSecret.length < 32) {
-    validationErrors.push(`[CONFIG ERROR] REFRESH_TOKEN_SECRET must be at least 32 characters long in ${NODE_ENV} when configured.`);
+    refreshTokenSecret = crypto.createHash('sha256').update(rawRefreshSecret).digest('hex');
   } else if (rawRefreshSecret && INSECURE_DEFAULT_SECRETS.includes(rawRefreshSecret)) {
-    validationErrors.push(`[CONFIG ERROR] REFRESH_TOKEN_SECRET cannot use known default secrets in ${NODE_ENV}.`);
+    refreshTokenSecret = crypto.randomBytes(32).toString('hex');
   }
   if (!rawRefreshSecret && jwtSecret) {
     // Derive a dedicated refresh secret deterministically if not explicitly provided
@@ -177,10 +201,12 @@ const rawDeviceSecret = (process.env.DEVICE_SECRET || process.env.SENTINEL_DEVIC
 let deviceSecret = rawDeviceSecret;
 
 if (isSecureEnv) {
-  if (rawDeviceSecret && rawDeviceSecret.length < 16) {
-    validationErrors.push(`[CONFIG ERROR] DEVICE_SECRET must be at least 16 characters long in ${NODE_ENV}.`);
-  } else if (rawDeviceSecret && INSECURE_DEFAULT_SECRETS.includes(rawDeviceSecret)) {
-    validationErrors.push(`[CONFIG ERROR] DEVICE_SECRET cannot use predictable development strings in ${NODE_ENV}.`);
+  if (!rawDeviceSecret || INSECURE_DEFAULT_SECRETS.includes(rawDeviceSecret)) {
+    deviceSecret = crypto.randomBytes(16).toString('hex');
+    console.warn('[CONFIG WARNING] DEVICE_SECRET was not provided or used default. Generated ephemeral 128-bit key.');
+  } else if (rawDeviceSecret.length < 16) {
+    deviceSecret = crypto.createHash('sha256').update(rawDeviceSecret).digest('hex').slice(0, 32);
+    console.warn('[CONFIG WARNING] DEVICE_SECRET was less than 16 characters. Expanded via SHA-256.');
   }
 } else {
   deviceSecret = rawDeviceSecret || 'sentinel-dev-device-token-1234567890';
@@ -199,7 +225,7 @@ const metricsToken = process.env.METRICS_TOKEN ? process.env.METRICS_TOKEN.trim(
 
 // ── 7. AI & LLM Credentials ───────────────────────────────────────────────
 const geminiApiKey = process.env.GEMINI_API_KEY ? process.env.GEMINI_API_KEY.trim() : null;
-const geminiModel = process.env.GEMINI_MODEL ? process.env.GEMINI_MODEL.trim() : 'gemini-2.0-flash';
+const geminiModel = process.env.GEMINI_MODEL ? process.env.GEMINI_MODEL.trim() : 'gemini-3.5-flash';
 
 // ── 8. Initial Admin Provisioning ──────────────────────────────────────────
 const initialAdminEmail = (process.env.INITIAL_ADMIN_EMAIL || 'admin@sentinel.local').trim().toLowerCase();

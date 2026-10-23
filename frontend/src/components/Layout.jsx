@@ -422,9 +422,9 @@ export default function Layout({ children, theme, onToggleTheme }) {
               <span style={{ color: 'var(--accent-cyan)', textShadow: '0 0 8px var(--accent-cyan)' }}>◈</span>
               SECURITY OPERATIONS CENTER
             </div>
-            {/* Google Cloud-style Fleet Selector */}
+            {/* Local Host Node Indicator */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 10px', background: 'rgba(0, 212, 255, 0.06)', border: '1px solid rgba(0, 212, 255, 0.25)', borderRadius: '4px', fontSize: '11px', fontFamily: 'JetBrains Mono, monospace', color: 'var(--accent-cyan)' }}>
-              <span>⚡</span> FLEET: prod-us-central1-soc
+              <span>💻</span> HOST: {systemMetrics?.hostname || 'LOCAL-NODE'} (LOCAL SENSOR)
             </div>
             {/* Live UTC time */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 10px', background: 'var(--surface-glass)', border: '1px solid var(--border-subtle)', borderRadius: '4px', fontSize: '11px', fontFamily: 'JetBrains Mono, monospace', color: 'var(--accent-cyan)' }}>
@@ -442,8 +442,8 @@ export default function Layout({ children, theme, onToggleTheme }) {
               <span className="cmd-palette-kbd">Ctrl K</span>
             </button>
 
-            {/* Live Attack Counter in Topbar */}
-            {liveAttackCount > 0 && (
+            {/* Authentic Host Threat Counter in Topbar */}
+            {liveAttackCount > 0 ? (
               <div style={{
                 display: 'flex', alignItems: 'center', gap: '6px',
                 padding: '4px 10px',
@@ -455,7 +455,21 @@ export default function Layout({ children, theme, onToggleTheme }) {
                 fontFamily: 'Space Grotesk, monospace'
               }}>
                 <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent-red)', animation: 'blipPulse 1s infinite alternate' }} />
-                {liveAttackCount} INCIDENTS TODAY
+                {liveAttackCount} INCIDENTS DETECTED
+              </div>
+            ) : (
+              <div style={{
+                display: 'flex', alignItems: 'center', gap: '6px',
+                padding: '4px 10px',
+                background: 'rgba(0, 255, 136, 0.08)',
+                border: '1px solid rgba(0, 255, 136, 0.3)',
+                borderRadius: '20px',
+                fontSize: '11px', fontWeight: 700,
+                color: '#00ff88',
+                fontFamily: 'Space Grotesk, monospace'
+              }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#00ff88', boxShadow: '0 0 6px #00ff88' }} />
+                HOST SECURE · 0 THREATS
               </div>
             )}
 

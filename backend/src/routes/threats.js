@@ -19,16 +19,13 @@ router.use(requireAuth);
 let cachedSysMetrics = null;
 let lastMetricsCollection = 0;
 
+const { getAttackHistory, getTimeline } = require('../utils/realtimeEngine');
+
 router.get('/dashboard', async (req, res) => {
-  const liveAttacks = generateRealLiveAttacks(15);
+  const liveAttacks = getAttackHistory();
   const blockedCount = liveAttacks.filter((a) => a.blocked).length;
   const criticalCount = liveAttacks.filter((a) => a.severity === 'CRITICAL').length;
-
-  const timeline = Array.from({ length: 12 }, (_, i) => ({
-    hour: `${i * 2}:00`,
-    attacks: 0,
-    blocked: 0,
-  }));
+  const timeline = getTimeline();
 
   let threatScore = 0;
   let systemFindings = [];

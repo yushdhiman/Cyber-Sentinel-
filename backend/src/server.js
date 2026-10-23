@@ -1,4 +1,5 @@
 require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
+try { require('dns').setDefaultResultOrder('ipv4first'); } catch (_) {}
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -22,6 +23,8 @@ const eventRoutes = require('./routes/events');
 const malwareRoutes = require('./routes/malware');
 const deviceRoutes = require('./routes/devices');
 const responseActionRoutes = require('./routes/responseActions');
+const defenseRoutes = require('./routes/defense');
+const autonomousEngine = require('./services/defense/autonomousDefenseEngine');
 const { startRealtimeEngine } = require('./utils/realtimeEngine');
 const { structuredLogger } = require('./utils/structuredLogger');
 const metricsCollector = require('./utils/metricsCollector');
@@ -33,7 +36,12 @@ const app = express();
 const isAllowedOrigin = (origin) => {
   if (!origin) return true; // Allow non-browser agents, CLI tools, server-to-server
   if (config.server.corsOrigins.includes(origin) || config.server.corsOrigins.includes('*')) return true;
-  if (!config.isProduction && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+  // Permit live cloud deployment domains (Render, Vercel) and local development
+  if (
+    origin.endsWith('.onrender.com') ||
+    origin.endsWith('.vercel.app') ||
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+  ) {
     return true;
   }
   return false;
@@ -120,6 +128,7 @@ app.use('/api/events', apiLimiter, eventRoutes);
 app.use('/api/malware', apiLimiter, malwareRoutes);
 app.use('/api/devices', apiLimiter, deviceRoutes);
 app.use('/api/response-actions', apiLimiter, responseActionRoutes);
+app.use('/api/defense', apiLimiter, defenseRoutes);
 
 // Observability: Health Check (Liveness)
 const healthHandler = (req, res) => {
@@ -278,7 +287,8 @@ const startServer = () => {
   return server.listen(PORT, '0.0.0.0', () => {
     console.log(`\n🛡  Cyber Sentinel API running on port ${PORT}`);
     console.log(`⚡  WebSocket real-time engine: ACTIVE`);
-    console.log(`📡  Endpoints: /health · /ready · /metrics · /api/incidents · /api/response-actions\n`);
+    console.log(`📡  Endpoints: /health · /ready · /metrics · /api/incidents · /api/response-actions`);
+    console.log(`🤖  AI Copilot Mode: ${process.env.GEMINI_API_KEY ? 'AGENTIC (Gemini)' : 'OFFLINE (Rule-based)'}\n`);
   });
 };
 
@@ -300,11 +310,30 @@ const gracefulShutdown = (signal) => {
   }, 5000).unref();
 };
 
+// Safe Socket.IO engine error trap
+io.engine.on('connection_error', (err) => {
+  // Gracefully handle unauthenticated or malformed connection attempts without throwing
+  if (process.env.NODE_ENV === 'development') {
+    console.warn(`[WS Engine] Handshake note: ${err.message || 'connection dropped'}`);
+  }
+});
+
+// Process-level crash prevention guards
+process.on('uncaughtException', (err) => {
+  console.error('[Sentinel Process Guard] Recovered from Uncaught Exception:', err.message);
+  if (err.stack) console.error(err.stack);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('[Sentinel Process Guard] Recovered from Unhandled Rejection:', reason?.message || reason);
+});
+
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 if (require.main === module) {
   startRealtimeEngine(io);
+  autonomousEngine.start(io);
   chatbotRoutes.setIO(io);
   startServer();
 }

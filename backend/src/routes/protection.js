@@ -134,25 +134,10 @@ router.post('/explain', async (req, res) => {
   }
 
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            role: 'user',
-            parts: [{ text: `Analyze protection scan result:\n${JSON.stringify(scanResult, null, 2)}` }]
-          }]
-        })
-      }
-    );
-
-    if (response.ok) {
-      const data = await response.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) return res.json({ explanation: text });
-    }
+    const { executeGeminiPrompt } = require('../services/ai/geminiClient');
+    const prompt = `Analyze this security protection scan result and provide a concise, high-impact threat assessment with mitigation instructions:\n${JSON.stringify(scanResult, null, 2)}`;
+    const text = await executeGeminiPrompt(prompt, { timeoutMs: 12000 });
+    if (text) return res.json({ explanation: text });
     return res.json({ explanation: fallbackReport });
   } catch (_) {
     return res.json({ explanation: fallbackReport });

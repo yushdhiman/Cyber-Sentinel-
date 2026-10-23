@@ -306,7 +306,8 @@ function createIncident(params = {}) {
     severity: (severity || 'HIGH').toUpperCase(),
     confidence: typeof confidence === 'number' ? Math.min(Math.max(confidence, 0), 100) : 80,
     category: category || 'THREAT_DETECTION',
-    status: IncidentStatus.NEW,
+    status: p.status || IncidentStatus.NEW,
+    sourceIp: p.sourceIp || (rawIps && rawIps[0]) || null,
     description: description || '',
     assignee: assignee || 'Unassigned',
     affectedDevices: Array.isArray(rawDevs) ? rawDevs : (rawDevs ? [rawDevs] : []),
@@ -691,8 +692,16 @@ function setLastSandboxResult(data)    { state.lastSandboxResult = data; }
 function getLastSandboxResult()        { return state.lastSandboxResult; }
 function setLastSystemMetrics(data)    { state.lastSystemMetrics = data; }
 function getLastSystemMetrics()        { return state.lastSystemMetrics; }
+function clearAllIncidentsAndBlocks() {
+  state.incidents = [];
+  state.blockedIps = {};
+  state.auditLogs = [];
+  state.scans = [];
+  flushState();
+}
 
 module.exports = {
+  clearAllIncidentsAndBlocks,
   syncFromPostgres,
   blockIp,
   unblockIp,

@@ -383,7 +383,7 @@ I'm your **agentic SOC AI** with **18 live tools** — I can read real-time data
     setLiveSteps([]);
 
     try {
-      const { data } = await client.post('/chatbot/message', { message: trimmed, sessionId });
+      const { data } = await client.post('/chatbot/message', { message: trimmed, sessionId }, { timeout: 60000 });
       const botMsgIndex = userMsgIndex + 1;
 
       setMsgSteps(prev => ({
@@ -401,10 +401,11 @@ I'm your **agentic SOC AI** with **18 live tools** — I can read real-time data
         steps: data.steps || [],
         mode: data.mode,
       }]);
-    } catch {
+    } catch (err) {
+      const errorMsg = err?.response?.data?.error || (err.code === 'ECONNABORTED' ? 'AI reasoning took longer than expected. Please retry.' : '[ERROR] Neural link disrupted. Check backend connection and retry.');
       setMessages(m => [...m, {
         role: 'bot',
-        text: '[ERROR] Neural link disrupted. Check backend connection and retry.',
+        text: errorMsg,
         isError: true,
       }]);
     } finally {

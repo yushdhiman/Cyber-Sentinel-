@@ -5,15 +5,18 @@ services:
     plan: free
     buildCommand: npm install && npm run build
     startCommand: npm start
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
         value: 10000
       - key: JWT_SECRET
-        sync: false
+        generateValue: true
       - key: JWT_EXPIRES_IN
         value: 2h
+      - key: DEVICE_SECRET
+        generateValue: true
       - key: CORS_ORIGIN
         sync: false
       - key: FRONTEND_URL

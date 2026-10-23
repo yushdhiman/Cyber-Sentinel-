@@ -77,40 +77,15 @@ The automated inspection engine has identified threat patterns in your server lo
   }
 
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `You are Cyber Sentinel, an expert SOC Analyst. Review this summary of log analysis findings and generate a professional security investigation report. Explain the nature of each threat, assess the risk level, and provide concrete mitigation recommendations. Format the response with clear markdown headings, bullet points, and high-impact security warnings.\n\nSummary:\n${JSON.stringify(summary, null, 2)}\n\nSuspicious Findings (top 15):\n${JSON.stringify(findings.slice(0, 15), null, 2)}`,
-                },
-              ],
-            },
-          ],
-        }),
-      }
-    );
-
-    if (response.ok) {
-      const data = await response.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) {
-        return res.json({ explanation: text });
-      }
+    const { executeGeminiPrompt } = require('../services/ai/geminiClient');
+    const prompt = `You are Cyber Sentinel, an expert SOC Analyst. Review this summary of log analysis findings and generate a professional security investigation report. Explain the nature of each threat, assess the risk level, and provide concrete mitigation recommendations. Format the response with clear markdown headings, bullet points, and high-impact security warnings.\n\nSummary:\n${JSON.stringify(summary, null, 2)}\n\nSuspicious Findings (top 15):\n${JSON.stringify(findings.slice(0, 15), null, 2)}`;
+    const text = await executeGeminiPrompt(prompt, { timeoutMs: 12000 });
+    if (text) {
+      return res.json({ explanation: text });
     }
-    
-    console.warn('Gemini API returned error or empty response. Falling back to local mitigation report.');
     return res.json({ explanation: fallbackReport });
   } catch (error) {
-    console.error('Error generating AI explanation, falling back to local report:', error);
+    console.error('Error generating AI explanation, falling back to local report:', error.message);
     return res.json({ explanation: fallbackReport });
   }
 });
@@ -134,40 +109,15 @@ Based on your question: *"${question}"*, and the local signatures findings (whic
   }
 
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `You are Cyber Sentinel, an expert security analyst assisting a user. They have run a log security analysis and have a question. Below is the log analysis summary, the specific suspicious findings, and the user's question. Provide a helpful, clear, and professional response addressing their question with actionable security advice.\n\nLog Summary:\n${JSON.stringify(summary, null, 2)}\n\nFindings:\n${JSON.stringify(findings.slice(0, 15), null, 2)}\n\nUser's Question:\n"${question}"`,
-                },
-              ],
-            },
-          ],
-        }),
-      }
-    );
-
-    if (response.ok) {
-      const data = await response.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) {
-        return res.json({ answer: text });
-      }
+    const { executeGeminiPrompt } = require('../services/ai/geminiClient');
+    const prompt = `You are Cyber Sentinel, an expert security analyst assisting a user. They have run a log security analysis and have a question. Below is the log analysis summary, the specific suspicious findings, and the user's question. Provide a helpful, clear, and professional response addressing their question with actionable security advice.\n\nLog Summary:\n${JSON.stringify(summary, null, 2)}\n\nFindings:\n${JSON.stringify(findings.slice(0, 15), null, 2)}\n\nUser's Question:\n"${question}"`;
+    const text = await executeGeminiPrompt(prompt, { timeoutMs: 12000 });
+    if (text) {
+      return res.json({ answer: text });
     }
-    
-    console.warn('Gemini API returned error or empty response. Falling back to local offline responder.');
     return res.json({ answer: fallbackAnswer });
   } catch (error) {
-    console.error('Error generating AI answer, falling back to local offline answer:', error);
+    console.error('Error generating AI answer, falling back to local offline answer:', error.message);
     return res.json({ answer: fallbackAnswer });
   }
 });
