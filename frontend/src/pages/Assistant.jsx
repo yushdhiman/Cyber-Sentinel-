@@ -483,7 +483,7 @@ I'm your **agentic SOC AI** with **18 live tools** — I can read real-time data
           {[
             { label: '🖥️ System', val: `${systemMetrics.cpuUsage}% CPU · ${systemMetrics.memoryUsage}% RAM`, col: '#00d4ff' },
             { label: '⚠️ Threat', val: `${systemMetrics.threatScore}/100 ${systemMetrics.riskLevel}`, col: threatColor(systemMetrics.threatScore) },
-            { label: '🔴 Attacks', val: `${liveAttackCount} detected`, col: '#ff4560' },
+            { label: liveAttackCount > 0 ? '⚠️ Threats' : '🛡️ Threats', val: liveAttackCount > 0 ? `${liveAttackCount} flagged` : '0 (Secure)', col: liveAttackCount > 0 ? '#ff4560' : '#00ff88' },
             { label: '📡 IOCs', val: `${intelStatus?.iocCount || 0} loaded`, col: '#00ff88' },
             { label: '💾 Session', val: sessionId.slice(-8), col: '#b47eff' },
           ].map(item => (

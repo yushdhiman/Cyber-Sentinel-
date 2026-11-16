@@ -38,16 +38,16 @@ const INITIAL_TIMELINE = Array.from({ length: 24 }, (_, i) => {
 
 const normalizeAttack = (a) => {
   if (!a) return a;
-  const ip = a.ip || a.sourceIp || 'Unknown IP';
-  const location = a.location || (a.city && a.country ? `${a.city}, ${a.country}` : a.country || 'External Sensor');
+  const ip = a.ip || a.sourceIp || '127.0.0.1';
+  const location = a.location || (a.city && a.country ? `${a.city}, ${a.country}` : a.country || 'Local Host');
   return {
     ...a,
     ip,
     sourceIp: a.sourceIp || ip,
     location,
     timestamp: a.timestamp || a.observedAt || new Date().toISOString(),
-    dataSource: a.dataSource || (a.isSimulation ? 'Cyber Sentinel Simulator' : 'ThreatFox'),
-    dataType: a.dataType || (a.isSimulation ? 'SIMULATION' : 'IOC'),
+    dataSource: a.dataSource || (a.isSimulation ? 'MITRE Threat Validation Test' : 'Local Host Sensor'),
+    dataType: a.dataType || (a.isSimulation ? 'SIMULATION' : 'HOST_TELEMETRY'),
     isSimulation: Boolean(a.isSimulation),
   };
 };
@@ -104,6 +104,14 @@ export function RealTimeProvider({ children }) {
     setAttackFeed(prev => prev.map(a => (a.sourceIp === ip || a.ip === ip) ? { ...a, blocked: true } : a));
     setBlockedCount(prev => prev + 1);
   }, []);
+
+  const auditHostSockets = useCallback(() => {
+    if (socketRef.current && connected) {
+      socketRef.current.emit('audit:network_scan');
+    } else {
+      console.warn('[RealTime] Host audit requires an active WebSocket connection.');
+    }
+  }, [connected]);
 
   const simulateAttackWave = useCallback((options = 3) => {
     if (socketRef.current && connected) {
@@ -252,7 +260,7 @@ export function RealTimeProvider({ children }) {
         }
       });
 
-      // New attack event
+      // New attack / socket event
       socket.on('attack:event', (rawAttack) => {
         const attack = normalizeAttack(rawAttack);
         attackTimestamps.current.push(Date.now());
@@ -261,10 +269,13 @@ export function RealTimeProvider({ children }) {
           playCyberAlertBeep();
         }
         setAttackFeed(prev => {
-          const updated = [attack, ...prev.filter(a => a.id !== attack.id)].slice(0, MAX_FEED_EVENTS);
+          const updated = [attack, ...prev.filter(a => a.id !== attack.id && a.sourceIp !== attack.sourceIp)].slice(0, MAX_FEED_EVENTS);
           return updated;
         });
-        setLiveAttackCount(prev => prev + 1);
+        const isRealThreat = attack.severity === 'CRITICAL' || attack.severity === 'HIGH' || attack.severity === 'MEDIUM' || !!attack.malware;
+        if (isRealThreat) {
+          setLiveAttackCount(prev => prev + 1);
+        }
         if (attack.blocked) {
           setBlockedCount(prev => prev + 1);
         }
@@ -358,6 +369,7 @@ export function RealTimeProvider({ children }) {
     soundEnabled,
     setSoundEnabled,
     blockIp,
+    auditHostSockets,
     simulateAttackWave,
     resetThreats,
   };

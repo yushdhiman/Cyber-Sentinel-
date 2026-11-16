@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { RealTimeProvider } from './context/RealTimeContext';
+import { OSProvider } from './context/OSContext';
+import ErrorBoundary from './components/ErrorBoundary';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import Login from './pages/Login';
@@ -65,11 +67,14 @@ function AppShell() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      {/* RealTimeProvider inside AuthProvider so it can read the token */}
-      <RealTimeProvider>
-        <AppShell />
-      </RealTimeProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <RealTimeProvider>
+          <OSProvider>
+            <AppShell />
+          </OSProvider>
+        </RealTimeProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

@@ -275,6 +275,139 @@ function verifyTokenMiddleware(req, res, next) {
 \`\`\``;
   }
 
+  // 7. Two Sum Problem ($O(N)$ Hash Map)
+  if (lower.includes('two sum') || (lower.includes('sum') && lower.includes('target') && lower.includes('array'))) {
+    return `## 💡 Two Sum Problem — Optimal $O(N)$ Solution
+
+### Problem:
+Given an array of integers \`nums\` and an integer \`target\`, return indices of the two numbers such that they add up to \`target\`.
+
+### 1. Python (Hash Map Approach):
+\`\`\`python
+def two_sum(nums: list[int], target: int) -> list[int]:
+    """Returns indices of two numbers that add up to target in O(N) time."""
+    seen = {}  # val -> index
+    for i, num in enumerate(nums):
+        complement = target - num
+        if complement in seen:
+            return [seen[complement], i]
+        seen[num] = i
+    return []
+
+# Example run:
+nums = [2, 7, 11, 15]
+target = 9
+print(two_sum(nums, target))  # Output: [0, 1] (2 + 7 = 9)
+\`\`\`
+
+### 2. JavaScript (ES6 Map):
+\`\`\`javascript
+function twoSum(nums, target) {
+  const map = new Map();
+  for (let i = 0; i < nums.length; i++) {
+    const complement = target - nums[i];
+    if (map.has(complement)) {
+      return [map.get(complement), i];
+    }
+    map.set(nums[i], i);
+  }
+  return [];
+}
+
+console.log(twoSum([3, 2, 4], 6)); // [1, 2]
+\`\`\`
+
+### Complexity:
+- **Time Complexity**: $\\mathcal{O}(N)$ single pass through the array.
+- **Space Complexity**: $\\mathcal{O}(N)$ auxiliary hash map storage.`;
+  }
+
+  // 8. SQL Second Highest Salary & Complex Queries
+  if (lower.includes('sql') && (lower.includes('salary') || lower.includes('highest') || lower.includes('query'))) {
+    return `## 🗄️ SQL: Finding the Second Highest Salary
+
+### Approach 1: Modern ANSI SQL (\`DENSE_RANK()\` Window Function — Handles Ties):
+\`\`\`sql
+WITH RankedSalaries AS (
+    SELECT 
+        id,
+        salary,
+        DENSE_RANK() OVER (ORDER BY salary DESC) AS salary_rank
+    FROM Employee
+)
+SELECT salary AS SecondHighestSalary
+FROM RankedSalaries
+WHERE salary_rank = 2
+LIMIT 1;
+\`\`\`
+
+### Approach 2: Subquery with \`MAX()\` (Universal Compatibility):
+\`\`\`sql
+SELECT MAX(salary) AS SecondHighestSalary
+FROM Employee
+WHERE salary < (SELECT MAX(salary) FROM Employee);
+\`\`\`
+
+### Approach 3: \`OFFSET\` with \`DISTINCT\`:
+\`\`\`sql
+SELECT DISTINCT salary AS SecondHighestSalary
+FROM Employee
+ORDER BY salary DESC
+LIMIT 1 OFFSET 1;
+\`\`\``;
+  }
+
+  // 9. React useEffect & State Hook
+  if (lower.includes('useeffect') || (lower.includes('react') && (lower.includes('hook') || lower.includes('lifecycle')))) {
+    return `## ⚛️ React \`useEffect\` & Custom Hook Guide
+
+\`useEffect\` synchronizes components with external systems (APIs, DOM listeners, timers, sockets).
+
+\`\`\`jsx
+import { useState, useEffect, useRef } from 'react';
+
+function LiveNetworkSocketMonitor({ endpointUrl }) {
+  const [sockets, setSockets] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    const abortController = new AbortController();
+
+    async function fetchSockets() {
+      try {
+        setIsLoading(true);
+        const res = await fetch(endpointUrl, { signal: abortController.signal });
+        if (!res.ok) throw new Error(\`HTTP \${res.status}\`);
+        const data = await res.json();
+        if (isMounted.current) {
+          setSockets(data.connections || []);
+        }
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          console.error('[SocketMonitor] Fetch failed:', err);
+        }
+      } finally {
+        if (isMounted.current) setIsLoading(false);
+      }
+    }
+
+    fetchSockets();
+
+    // Cleanup function: runs on unmount or before dependency re-execution
+    return () => {
+      isMounted.current = false;
+      abortController.abort(); // Prevents memory leaks and zombie state updates
+    };
+  }, [endpointUrl]); // Dependency array: re-runs only when endpointUrl changes
+
+  if (isLoading) return <div>Polling host network sockets...</div>;
+  return <div>Active Connections: {sockets.length}</div>;
+}
+\`\`\``;
+  }
+
   return null;
 }
 
@@ -282,6 +415,65 @@ function verifyTokenMiddleware(req, res, next) {
  * Solves computer science, networking, and system architecture questions.
  */
 function solveArchitectureTask(lower) {
+  // LLMs / ChatGPT / Claude Architecture
+  if (lower.includes('chatgpt') || lower.includes('claude') || lower.includes('transformer') || lower.includes('llm') || (lower.includes('how does') && lower.includes('ai work'))) {
+    return `## 🧠 How Modern LLMs (ChatGPT, Claude, Gemini) Work
+
+Large Language Models are deep autoregressive neural networks based on the **Transformer architecture** (Vaswani et al., 2017).
+
+\`\`\`
+[Input Prompt] ➔ [Byte-Pair Tokenizer] ➔ [Embedding + Positional Encoding]
+        ➔ [N × Multi-Head Self-Attention + Feed-Forward Layers] ➔ [Softmax Probabilities]
+        ➔ [Next Token Sampled] ➔ (Repeats Autoregressively)
+\`\`\`
+
+### 1. The Core Transformer Pillars:
+1. **Self-Attention Mechanism**:
+   Calculated as:
+   $$\\text{Attention}(Q, K, V) = \\text{softmax}\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right)V$$
+   Allows every token in the input context to dynamically attend to every other token simultaneously, capturing long-range semantic dependencies.
+2. **Pre-training (Next Token Prediction)**:
+   Models are trained on trillions of web tokens using self-supervised cross-entropy loss, learning vast world knowledge, syntax, reasoning, and programming.
+3. **Post-Training Alignment (RLHF / DPO / RLAIF)**:
+   Raw base models are fine-tuned via Reinforcement Learning from Human Feedback (RLHF) and Direct Preference Optimization (DPO) to be helpful, harmless, and accurate assistants.`;
+  }
+
+  // Zero Trust Architecture
+  if (lower.includes('zero trust')) {
+    return `## 🛡️ Zero Trust Architecture (NIST SP 800-207)
+
+The core tenet of Zero Trust is: **"Never trust, always verify."**
+
+### 📌 Core Principles:
+1. **Explicit Verification**: Always authenticate and authorize based on all available data points (identity, device posture, location, firmware health).
+2. **Least Privilege Access**: Restrict user rights with Just-In-Time (JIT) and Just-Enough-Access (JEA) models.
+3. **Assume Breach**: Minimize blast radius by segmenting networks, encrypting all end-to-end sessions, and using continuous telemetry analytics.`;
+  }
+
+  // Symmetric vs Asymmetric Cryptography
+  if (lower.includes('asymmetric') || lower.includes('symmetric') || (lower.includes('rsa') && lower.includes('aes'))) {
+    return `## 🔐 Symmetric vs Asymmetric Cryptography
+
+| Dimension | **Symmetric Encryption (e.g. AES-256, ChaCha20)** | **Asymmetric Encryption (e.g. RSA-4096, ECC, ML-KEM)** |
+| :--- | :--- | :--- |
+| **Key Architecture** | Single shared secret key for encryption & decryption | Public Key (encrypts) + Private Key (decrypts) |
+| **Execution Speed** | Ultra fast (hardware accelerated with AES-NI instructions) | Computationally expensive (~1000x slower) |
+| **Key Distribution** | Problematic: sender and receiver must pre-share secret | Seamless: public keys are distributed openly |
+| **Primary Use Cases** | Bulk data encryption (TLS session payload, disk encryption) | Key exchange (ECDH), digital signatures, certificates |`;
+  }
+
+  // XSS vs CSRF
+  if ((lower.includes('xss') && lower.includes('csrf')) || lower.includes('cross-site request forgery')) {
+    return `## ⚔️ XSS (Cross-Site Scripting) vs CSRF (Cross-Site Request Forgery)
+
+| Vector | **XSS (Cross-Site Scripting)** | **CSRF (Cross-Site Request Forgery)** |
+| :--- | :--- | :--- |
+| **Root Cause** | Unsanitized untrusted script executed in user browser | Browser automatically attaches session cookies to cross-origin requests |
+| **Adversary Goal** | Steal session tokens, log keystrokes, tamper with DOM | Force victim to perform unwanted actions (transfer funds, change email) |
+| **Execution Location** | Within the victim's client browser session | On the target backend server via victim's ambient authority |
+| **Remediation** | Context-aware output encoding, strict **Content-Security-Policy (CSP)** | **SameSite=Lax/Strict** cookie attribute, Anti-CSRF challenge tokens |`;
+  }
+
   if (lower.includes('tcp') && lower.includes('udp')) {
     return `## 🌐 TCP vs UDP Architectural Comparison
 

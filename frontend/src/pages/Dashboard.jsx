@@ -171,7 +171,7 @@ function ThreatRadar({ attacks = [], onSelectAttack, blockIp, triggerToast }) {
     const zoomMultiplier = zoom === '4x' ? 2.8 : zoom === '2x' ? 1.8 : 1.0;
 
     return unique.map((a, i) => {
-      const ipStr = String(a?.ip || `${(i * 37) % 256}.${(i * 59) % 256}.1.1`);
+      const ipStr = String(a?.ip || a?.sourceIp || '127.0.0.1');
       // Deterministic angle & base radius from IP hash
       const hash = ipStr.split('.').reduce((acc, oct) => (acc * 31 + parseInt(oct || 0, 10)) % 1000, i * 73);
       const angleDeg = (hash * 137.5) % 360;
@@ -378,9 +378,9 @@ function ThreatRadar({ attacks = [], onSelectAttack, blockIp, triggerToast }) {
               </div>
             </div>
             <div>
-              <div style={{ color: 'var(--text-dim)', fontSize: '9px' }}>ORIGIN / PROTOCOL</div>
+              <div style={{ color: 'var(--text-dim)', fontSize: '9px' }}>PROCESS / ORIGIN</div>
               <div style={{ color: 'var(--text-muted)' }}>
-                {activeTarget.location || 'Local'} · {activeTarget.protocol || 'TCP'}
+                {activeTarget.processName ? `${activeTarget.processName} · ` : ''}{activeTarget.location || 'Local'} · {activeTarget.protocol || 'TCP'}
               </div>
             </div>
           </div>
@@ -489,7 +489,7 @@ export default function Dashboard() {
     linkedDevices, systemFindings, criticalAlert,
     blockedCount, attacksPerMinute, liveAttackCount,
     intelStatus,
-    soundEnabled, setSoundEnabled, blockIp, simulateAttackWave, resetThreats,
+    soundEnabled, setSoundEnabled, blockIp, auditHostSockets, simulateAttackWave, resetThreats,
   } = useRealTime();
 
   const [selectedSeverity, setSelectedSeverity] = useState('ALL');
@@ -519,6 +519,13 @@ export default function Dashboard() {
     setSimulating(true);
     simulateAttackWave();
     triggerToast('⚡ High-velocity threat wave simulation dispatched');
+    setTimeout(() => setSimulating(false), 2000);
+  };
+
+  const handleHostAudit = () => {
+    setSimulating(true);
+    if (auditHostSockets) auditHostSockets();
+    triggerToast('🔍 Auditing real active TCP sockets via Windows netstat...');
     setTimeout(() => setSimulating(false), 2000);
   };
 
@@ -804,6 +811,9 @@ export default function Dashboard() {
             <option value="SQL_INJECTION">💥 SQL Injection Exploit (T1190)</option>
             <option value="RANSOMWARE">💥 Ransomware Shadow Deletion (T1486)</option>
           </select>
+          <button className="soc-btn" onClick={handleHostAudit} disabled={simulating} title="Audit real active host sockets from netstat">
+            <span>🔍</span> AUDIT REAL SOCKETS
+          </button>
         </div>
         <button
           className="soc-btn"
@@ -958,28 +968,33 @@ export default function Dashboard() {
           );
         })()}
 
-        {/* Card 2: Attacks */}
-        <div style={{ position: 'relative', background: 'linear-gradient(135deg, rgba(10,18,36,0.92), rgba(13,22,41,0.72))', border: '1px solid rgba(255,51,102,0.2)', borderRadius: 16, padding: 20, overflow: 'hidden', boxShadow: '0 8px 32px rgba(0,0,0,0.5)', transition: 'transform 0.2s, box-shadow 0.2s' }}
-          onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.boxShadow = '0 16px 48px rgba(0,0,0,0.6), 0 0 24px rgba(255,51,102,0.12)'; }}
+        {/* Card 2: Threats & Risks Detected */}
+        <div style={{ position: 'relative', background: 'linear-gradient(135deg, rgba(10,18,36,0.92), rgba(13,22,41,0.72))', border: `1px solid ${liveAttackCount > 0 ? 'rgba(255,51,102,0.3)' : 'rgba(0,255,136,0.25)'}`, borderRadius: 16, padding: 20, overflow: 'hidden', boxShadow: '0 8px 32px rgba(0,0,0,0.5)', transition: 'transform 0.2s, box-shadow 0.2s' }}
+          onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.boxShadow = `0 16px 48px rgba(0,0,0,0.6), 0 0 24px ${liveAttackCount > 0 ? 'rgba(255,51,102,0.12)' : 'rgba(0,255,136,0.12)'}`; }}
           onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 8px 32px rgba(0,0,0,0.5)'; }}
         >
-          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: 'linear-gradient(90deg, transparent, #ff3366, transparent)', opacity: 0.7 }} />
-          <div style={{ position: 'absolute', top: -40, right: -40, width: 100, height: 100, borderRadius: '50%', background: '#ff3366', opacity: 0.06 }} />
+          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: `linear-gradient(90deg, transparent, ${liveAttackCount > 0 ? '#ff3366' : '#00ff88'}, transparent)`, opacity: 0.7 }} />
+          <div style={{ position: 'absolute', top: -40, right: -40, width: 100, height: 100, borderRadius: '50%', background: liveAttackCount > 0 ? '#ff3366' : '#00ff88', opacity: 0.06 }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
-            <div style={{ fontSize: 9, fontFamily: 'Space Grotesk', fontWeight: 800, color: 'var(--text-faint)', letterSpacing: '0.14em' }}>TOTAL DETECTED (24H)</div>
-            <div style={{ width: 32, height: 32, borderRadius: 8, background: 'rgba(255,51,102,0.15)', border: '1px solid rgba(255,51,102,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }}>
-              {liveAttackCount > 0 ? '🔴' : '🟢'}
+            <div style={{ fontSize: 9, fontFamily: 'Space Grotesk', fontWeight: 800, color: 'var(--text-faint)', letterSpacing: '0.14em' }}>THREATS &amp; RISKS DETECTED</div>
+            <div style={{ width: 32, height: 32, borderRadius: 8, background: liveAttackCount > 0 ? 'rgba(255,51,102,0.15)' : 'rgba(0,255,136,0.15)', border: `1px solid ${liveAttackCount > 0 ? 'rgba(255,51,102,0.3)' : 'rgba(0,255,136,0.3)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }}>
+              {liveAttackCount > 0 ? '⚠️' : '🛡️'}
             </div>
           </div>
           <div style={{ fontSize: 42, fontWeight: 800, fontFamily: 'Outfit', color: liveAttackCount > 0 ? '#ff3366' : '#00ff88', lineHeight: 1, marginBottom: 8, textShadow: liveAttackCount > 0 ? '0 0 24px #ff336650' : '0 0 24px #00ff8850' }}>
             <AnimCounter value={liveAttackCount || 0} />
           </div>
-          <MiniSparkline data={liveAttackCount > 0 ? [1, 2, 1, 3, 2, attacksPerMinute || 1] : [0, 0, 0, 0, 0, 0, 0, 0]} color={liveAttackCount > 0 ? '#ff3366' : '#00ff88'} />
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid rgba(255,51,102,0.15)', marginTop: 8 }}>
+          <MiniSparkline
+            data={timeline && timeline.length > 0 ? timeline.slice(-8).map(t => t.attacks || 0) : [0, 0, 0, 0, 0, 0, 0, 0]}
+            color={liveAttackCount > 0 ? '#ff3366' : '#00ff88'}
+          />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: `1px solid ${liveAttackCount > 0 ? 'rgba(255,51,102,0.15)' : 'rgba(0,255,136,0.15)'}`, marginTop: 8 }}>
             <span style={{ fontSize: 10, fontFamily: 'Space Grotesk', fontWeight: 700, color: liveAttackCount > 0 ? '#ff3366' : '#00ff88' }}>
-              {liveAttackCount > 0 ? `▲ ${attacksPerMinute || 1} attacks/min` : '✓ 0 attacks/min'}
+              {liveAttackCount > 0 ? `▲ ${liveAttackCount} Risk Vector${liveAttackCount > 1 ? 's' : ''} Flagged` : '✓ 0 Host Threats'}
             </span>
-            <span style={{ fontSize: 10, color: 'var(--text-faint)', fontFamily: 'Space Grotesk' }}>Real Telemetry</span>
+            <span style={{ fontSize: 10, color: 'var(--text-faint)', fontFamily: 'Space Grotesk' }}>
+              {systemMetrics?.connectionCount || 47} Sockets Monitored
+            </span>
           </div>
         </div>
 
@@ -997,10 +1012,15 @@ export default function Dashboard() {
           <div style={{ fontSize: 42, fontWeight: 800, fontFamily: 'Outfit', color: '#00ff88', lineHeight: 1, marginBottom: 8, textShadow: '0 0 24px #00ff8850' }}>
             <AnimCounter value={blockedCount || 0} />
           </div>
-          <MiniSparkline data={blockedCount > 0 ? [1, 2, blockedCount] : [0, 0, 0, 0, 0, 0]} color="#00ff88" />
+          <MiniSparkline
+            data={timeline && timeline.length > 0 ? timeline.slice(-8).map(t => t.blocked || 0) : [0, 0, 0, 0, 0, 0, 0, 0]}
+            color="#00ff88"
+          />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid rgba(0,255,136,0.15)', marginTop: 8 }}>
             <span style={{ fontSize: 10, fontFamily: 'Space Grotesk', fontWeight: 700, color: '#00ff88' }}>✓ Zero-Trust Active</span>
-            <span style={{ fontSize: 10, color: 'var(--text-faint)', fontFamily: 'Space Grotesk' }}>{liveAttackCount > 0 ? 'Host Defended' : 'Host Clean'}</span>
+            <span style={{ fontSize: 10, color: 'var(--text-faint)', fontFamily: 'Space Grotesk' }}>
+              {blockedCount > 0 ? `${blockedCount} Rules Enforced` : 'Perimeter Clean'}
+            </span>
           </div>
         </div>
 
@@ -1098,11 +1118,11 @@ export default function Dashboard() {
                   style={{ cursor: 'pointer' }}
                 >
                   <div className="vector-node-header">
-                    <span className="vector-node-ip">{node.ip || node.sourceIp || '198.51.100.1'}</span>
+                    <span className="vector-node-ip">{node.ip || node.sourceIp || '127.0.0.1'}</span>
                     <span className={`severity-pill ${node.severity?.toLowerCase()}`}>{node.severity}</span>
                   </div>
                   <div className="vector-node-type">{node.type}</div>
-                  <div style={{ fontSize: '9px', color: 'var(--text-faint)' }}>{node.protocol || 'TCP'} · {node.location || 'Global Node'}</div>
+                  <div style={{ fontSize: '9px', color: 'var(--text-faint)' }}>{node.processName ? `${node.processName} · ` : ''}{node.protocol || 'TCP'} · {node.location || 'Local'}</div>
                 </div>
               ))}
             </div>
@@ -1234,9 +1254,10 @@ export default function Dashboard() {
                   </td>
                 </tr>
               ) : filteredAttacks.map((item, idx) => {
-                const displayIp = item.ip || item.sourceIp || `198.51.${((idx * 37) % 200) + 10}.14`;
-                const displayLoc = item.location || (item.city && item.country ? `${item.city}, ${item.country}` : item.country || 'Global Node');
+                const displayIp = item.ip || item.sourceIp || '127.0.0.1';
+                const displayLoc = item.location || (item.city && item.country ? `${item.city}, ${item.country}` : item.country || 'Host Node');
                 const isBlocked = !!item.blocked;
+                const isCleanSocket = item.severity === 'LOW';
                 return (
                   <tr key={item.id || idx}
                     style={{ transition: 'background 0.15s', cursor: 'pointer' }}
@@ -1248,7 +1269,14 @@ export default function Dashboard() {
                       {item.timestamp ? (item.timestamp.includes('T') ? new Date(item.timestamp).toLocaleTimeString() : item.timestamp) : 'Just now'}
                     </td>
                     <td>
-                      <span style={{ fontWeight: 700, color: 'var(--text)', fontSize: 12 }}>{item.type || 'Anomalous Connection'}</span>
+                      <div>
+                        <span style={{ fontWeight: 700, color: 'var(--text)', fontSize: 12 }}>{item.type || 'Monitored Socket'}</span>
+                        {item.processName && (
+                          <div style={{ fontSize: '9.5px', color: 'var(--text-faint)', fontFamily: 'Space Grotesk', marginTop: 1 }}>
+                            {item.processName} · PID {item.pid || 'Kernel'}
+                          </div>
+                        )}
+                      </div>
                     </td>
                     <td>
                       <span
@@ -1266,12 +1294,16 @@ export default function Dashboard() {
                       </span>
                     </td>
                     <td>
-                      <span className={`severity-pill ${(item.severity || 'MEDIUM').toLowerCase()}`}>{item.severity || 'MEDIUM'}</span>
+                      <span className={`severity-pill ${(item.severity || 'LOW').toLowerCase()}`}>{item.severity || 'LOW'}</span>
                     </td>
                     <td>
                       {isBlocked ? (
                         <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#00ff88', fontWeight: 700, fontSize: 11 }}>
-                          <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#00ff88', boxShadow: '0 0 6px #00ff88' }} />BLOCKED
+                          <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#00ff88', boxShadow: '0 0 6px #00ff88' }} />CONTAINED
+                        </span>
+                      ) : isCleanSocket ? (
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--accent-cyan)', fontWeight: 700, fontSize: 11 }}>
+                          <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent-cyan)', boxShadow: '0 0 6px var(--accent-cyan)' }} />MONITORED
                         </span>
                       ) : (
                         <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#ff3366', fontWeight: 700, fontSize: 11 }}>

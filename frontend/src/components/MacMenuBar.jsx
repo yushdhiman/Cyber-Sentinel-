@@ -4,7 +4,16 @@ import { useAuth } from '../context/AuthContext';
 import { useRealTime } from '../context/RealTimeContext';
 import client from '../api/client';
 
-export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
+export default function MacMenuBar({ 
+  onOpenSearch, 
+  onOpenAbout, 
+  onOpenLaunchpad, 
+  onOpenTour, 
+  theme, 
+  onToggleTheme,
+  wallpaper,
+  onSelectWallpaper 
+}) {
   const { user, logout } = useAuth();
   const { connected, latencyMs, liveAttackCount, systemMetrics } = useRealTime();
   const navigate = useNavigate();
@@ -84,6 +93,13 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
     } catch (_) {}
   };
 
+  const WALLPAPERS = [
+    { id: 'sequoia', name: 'Cyber Sequoia', preview: '#0f2042' },
+    { id: 'sonoma', name: 'Sonoma Horizon', preview: '#512b58' },
+    { id: 'obsidian', name: 'Dark Obsidian', preview: '#12141a' },
+    { id: 'aqua', name: 'Aqua Studio', preview: '#2b5876' },
+  ];
+
   return (
     <>
       <header className="mac-menubar" ref={menuRef}>
@@ -100,24 +116,51 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
             {activeMenu === 'apple' && (
               <div className="mac-dropdown-menu">
                 <div className="mac-dropdown-header">CYBER SENTINEL OS</div>
-                <div className="mac-dropdown-item" onClick={() => navigate('/profile')}>
+                <div 
+                  className="mac-dropdown-item" 
+                  onClick={() => {
+                    setActiveMenu(null);
+                    if (onOpenAbout) onOpenAbout();
+                  }}
+                >
                   <span>About Cyber Sentinel</span>
                   <span className="mac-shortcut">v2.5</span>
                 </div>
-                <div className="mac-dropdown-item" onClick={() => navigate('/security-tools')}>
-                  <span>System Security Preferences...</span>
+                <div className="mac-dropdown-item" onClick={() => { setActiveMenu(null); navigate('/profile'); }}>
+                  <span>System Preferences &amp; 2FA...</span>
                   <span className="mac-shortcut">⌘,</span>
                 </div>
                 <div className="mac-dropdown-divider" />
+                <div 
+                  className="mac-dropdown-item" 
+                  onClick={() => {
+                    setActiveMenu(null);
+                    if (onOpenLaunchpad) onOpenLaunchpad();
+                  }}
+                >
+                  <span>Launchpad (All Apps)</span>
+                  <span className="mac-shortcut">⌘L</span>
+                </div>
+                <div 
+                  className="mac-dropdown-item" 
+                  onClick={() => {
+                    setActiveMenu(null);
+                    if (onOpenTour) onOpenTour();
+                  }}
+                >
+                  <span>Guided Mission Tour</span>
+                  <span className="mac-shortcut">⌘?</span>
+                </div>
+                <div className="mac-dropdown-divider" />
                 <div className="mac-dropdown-item" onClick={handleTriggerRemediateAll}>
-                  <span>Autonomously Remediate All</span>
+                  <span>⚡ Autonomously Remediate All</span>
                   <span className="mac-shortcut">⌘⇧R</span>
                 </div>
                 <div className="mac-dropdown-item" onClick={toggleDefenseDaemon}>
                   <span>{defenseActive ? 'Pause Defense Daemon' : 'Resume Defense Daemon'}</span>
                 </div>
                 <div className="mac-dropdown-divider" />
-                <div className="mac-dropdown-item" onClick={() => navigate('/profile')}>
+                <div className="mac-dropdown-item" onClick={() => { setActiveMenu(null); navigate('/login'); }}>
                   <span>Lock Mission Console</span>
                   <span className="mac-shortcut">⌃⌘Q</span>
                 </div>
@@ -134,7 +177,7 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
             <strong>Cyber Sentinel</strong>
           </div>
 
-          {/* Standard Mac Menus */}
+          {/* File Menu */}
           <div 
             className={`mac-menu-item ${activeMenu === 'file' ? 'active' : ''}`}
             onClick={() => setActiveMenu(activeMenu === 'file' ? null : 'file')}
@@ -142,16 +185,16 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
             <span>File</span>
             {activeMenu === 'file' && (
               <div className="mac-dropdown-menu">
-                <div className="mac-dropdown-item" onClick={() => navigate('/')}>
+                <div className="mac-dropdown-item" onClick={() => { setActiveMenu(null); navigate('/'); }}>
                   <span>New Threat Investigation</span>
                   <span className="mac-shortcut">⌘N</span>
                 </div>
-                <div className="mac-dropdown-item" onClick={() => navigate('/log-analyzer')}>
+                <div className="mac-dropdown-item" onClick={() => { setActiveMenu(null); navigate('/log-analyzer'); }}>
                   <span>Import SIEM Syslog File...</span>
                   <span className="mac-shortcut">⌘O</span>
                 </div>
-                <div className="mac-dropdown-item" onClick={() => navigate('/sandbox')}>
-                  <span>Upload PE Binary to Sandbox...</span>
+                <div className="mac-dropdown-item" onClick={() => { setActiveMenu(null); navigate('/sandbox'); }}>
+                  <span>Upload Binary to Sandbox...</span>
                   <span className="mac-shortcut">⌘U</span>
                 </div>
                 <div className="mac-dropdown-divider" />
@@ -163,6 +206,7 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
             )}
           </div>
 
+          {/* View Menu */}
           <div 
             className={`mac-menu-item ${activeMenu === 'view' ? 'active' : ''}`}
             onClick={() => setActiveMenu(activeMenu === 'view' ? null : 'view')}
@@ -170,23 +214,33 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
             <span>View</span>
             {activeMenu === 'view' && (
               <div className="mac-dropdown-menu">
-                <div className="mac-dropdown-item" onClick={() => navigate('/')}>
+                <div className="mac-dropdown-item" onClick={() => { setActiveMenu(null); navigate('/'); }}>
                   <span>Threat Operations Dashboard</span>
                   <span className="mac-shortcut">⌘1</span>
                 </div>
-                <div className="mac-dropdown-item" onClick={() => navigate('/incidents')}>
-                  <span>Incidents & NIST Workflow</span>
+                <div className="mac-dropdown-item" onClick={() => { setActiveMenu(null); navigate('/incidents'); }}>
+                  <span>Incidents &amp; NIST Workflow</span>
                   <span className="mac-shortcut">⌘2</span>
                 </div>
-                <div className="mac-dropdown-item" onClick={() => navigate('/threat-intel')}>
+                <div className="mac-dropdown-item" onClick={() => { setActiveMenu(null); navigate('/threat-intel'); }}>
                   <span>Threat Intelligence Radar</span>
                   <span className="mac-shortcut">⌘3</span>
                 </div>
-                <div className="mac-dropdown-item" onClick={() => navigate('/assistant')}>
+                <div className="mac-dropdown-item" onClick={() => { setActiveMenu(null); navigate('/assistant'); }}>
                   <span>AI Security Copilot</span>
                   <span className="mac-shortcut">⌘4</span>
                 </div>
                 <div className="mac-dropdown-divider" />
+                <div 
+                  className="mac-dropdown-item" 
+                  onClick={() => {
+                    setActiveMenu(null);
+                    if (onOpenLaunchpad) onOpenLaunchpad();
+                  }}
+                >
+                  <span>Open Launchpad</span>
+                  <span className="mac-shortcut">⌘L</span>
+                </div>
                 <div className="mac-dropdown-item" onClick={onToggleTheme}>
                   <span>Toggle Appearance ({theme === 'dark' ? 'Light' : 'Dark'})</span>
                   <span className="mac-shortcut">⌘T</span>
@@ -195,6 +249,7 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
             )}
           </div>
 
+          {/* Defense Menu */}
           <div 
             className={`mac-menu-item ${activeMenu === 'defense' ? 'active' : ''}`}
             onClick={() => setActiveMenu(activeMenu === 'defense' ? null : 'defense')}
@@ -203,13 +258,13 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
             {activeMenu === 'defense' && (
               <div className="mac-dropdown-menu">
                 <div className="mac-dropdown-item" onClick={handleTriggerRemediateAll}>
-                  <span>⚡ Autonomous Remediate All Threats</span>
+                  <span>⚡ Autonomous Remediate All</span>
                   <span className="mac-shortcut">⚡</span>
                 </div>
-                <div className="mac-dropdown-item" onClick={() => navigate('/protection-center')}>
-                  <span>Protection Center & URL Shield</span>
+                <div className="mac-dropdown-item" onClick={() => { setActiveMenu(null); navigate('/protection-center'); }}>
+                  <span>Protection Center &amp; URL Shield</span>
                 </div>
-                <div className="mac-dropdown-item" onClick={() => navigate('/vuln-scanner')}>
+                <div className="mac-dropdown-item" onClick={() => { setActiveMenu(null); navigate('/vuln-scanner'); }}>
                   <span>Run Host Vulnerability Audit</span>
                 </div>
                 <div className="mac-dropdown-divider" />
@@ -220,6 +275,7 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
             )}
           </div>
 
+          {/* Window Menu */}
           <div 
             className={`mac-menu-item ${activeMenu === 'window' ? 'active' : ''}`}
             onClick={() => setActiveMenu(activeMenu === 'window' ? null : 'window')}
@@ -231,9 +287,54 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
                   <span>Reload Mission Frame</span>
                   <span className="mac-shortcut">⌘R</span>
                 </div>
-                <div className="mac-dropdown-item" onClick={() => onOpenSearch()}>
+                <div className="mac-dropdown-item" onClick={() => { setActiveMenu(null); onOpenSearch(); }}>
                   <span>Spotlight Command Bar</span>
                   <span className="mac-shortcut">⌘K</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Help Menu */}
+          <div 
+            className={`mac-menu-item ${activeMenu === 'help' ? 'active' : ''}`}
+            onClick={() => setActiveMenu(activeMenu === 'help' ? null : 'help')}
+          >
+            <span>Help</span>
+            {activeMenu === 'help' && (
+              <div className="mac-dropdown-menu">
+                <div 
+                  className="mac-dropdown-item" 
+                  onClick={() => {
+                    setActiveMenu(null);
+                    if (onOpenTour) onOpenTour();
+                  }}
+                >
+                  <span>Guided Mission Tour</span>
+                  <span className="mac-shortcut">⌘?</span>
+                </div>
+                <div 
+                  className="mac-dropdown-item" 
+                  onClick={() => {
+                    setActiveMenu(null);
+                    if (onOpenLaunchpad) onOpenLaunchpad();
+                  }}
+                >
+                  <span>Launchpad (All Apps)</span>
+                  <span className="mac-shortcut">⌘L</span>
+                </div>
+                <div className="mac-dropdown-item" onClick={() => { setActiveMenu(null); navigate('/assistant'); }}>
+                  <span>Ask AI Assistant for Help...</span>
+                </div>
+                <div className="mac-dropdown-divider" />
+                <div 
+                  className="mac-dropdown-item" 
+                  onClick={() => {
+                    setActiveMenu(null);
+                    if (onOpenAbout) onOpenAbout();
+                  }}
+                >
+                  <span>About Cyber Sentinel</span>
                 </div>
               </div>
             )}
@@ -242,10 +343,21 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
 
         {/* Right: macOS Status Bar Tray */}
         <div className="mac-menubar-right">
+          {/* Sentinel AI Copilot */}
+          <div 
+            className="mac-status-pill"
+            style={{ cursor: 'pointer', background: 'rgba(0,212,255,0.15)', borderColor: 'rgba(0,212,255,0.4)', gap: 5 }}
+            title="Open Sentinel AI Copilot (⌘K)"
+            onClick={() => window.dispatchEvent(new CustomEvent('open-sentinel-copilot'))}
+          >
+            <span style={{ fontSize: 11 }}>✨</span>
+            <span className="mac-status-text" style={{ color: '#00d4ff', fontWeight: 700 }}>COPILOT</span>
+          </div>
+
           {/* Autonomous Shield Pill */}
           <div 
             className={`mac-status-pill ${defenseActive ? 'active-green' : 'warning-amber'}`}
-            title="24/7 Autonomous Background Defense Engine Status"
+            title="24/7 Autonomous Background Defense Engine Status (Click to Remediate)"
             onClick={handleTriggerRemediateAll}
           >
             <span className="mac-pulsing-dot" />
@@ -282,6 +394,20 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
             </svg>
           </div>
 
+          {/* Launchpad Quick Icon */}
+          <button
+            className="mac-tray-icon"
+            title="Open Launchpad (⌘L)"
+            onClick={onOpenLaunchpad}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+            </svg>
+          </button>
+
           {/* Spotlight Search Trigger */}
           <button 
             className="mac-tray-icon mac-spotlight-btn" 
@@ -299,16 +425,16 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
             title="Control Center"
             onClick={() => setShowControlCenter(prev => !prev)}
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="3" width="7" height="7" rx="1.5"/>
-              <rect x="14" y="3" width="7" height="7" rx="1.5"/>
-              <rect x="3" y="14" width="7" height="7" rx="1.5"/>
-              <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <line x1="4" y1="6" x2="20" y2="6"/>
+              <circle cx="9" cy="6" r="2.5" fill="currentColor"/>
+              <line x1="4" y1="18" x2="20" y2="18"/>
+              <circle cx="15" cy="18" r="2.5" fill="currentColor"/>
             </svg>
           </button>
 
           {/* Live Date & Clock */}
-          <div className="mac-tray-clock">
+          <div className="mac-tray-clock" onClick={onOpenTour} style={{ cursor: 'pointer' }} title="Click for Guided Tour">
             <span>{dateStr}</span>
             <span className="mac-clock-time">{timeStr}</span>
           </div>
@@ -354,7 +480,7 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
               </div>
               <div className="mac-cc-card-info">
                 <div className="mac-cc-card-title">Appearance</div>
-                <div className="mac-cc-card-sub">{theme === 'dark' ? 'Dark (Sonoma)' : 'Light (Aqua)'}</div>
+                <div className="mac-cc-card-sub">{theme === 'dark' ? 'Dark Mode' : 'Light (Aqua)'}</div>
               </div>
             </div>
 
@@ -366,6 +492,27 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
               <div className="mac-cc-card-info">
                 <div className="mac-cc-card-title">Audio Alarms</div>
                 <div className="mac-cc-card-sub">{audioEnabled ? 'Active' : 'Muted'}</div>
+              </div>
+            </div>
+
+            {/* Desktop Wallpaper Switcher */}
+            <div className="mac-cc-card mac-cc-span-2" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', fontSize: '11px', fontWeight: 600 }}>
+                <span>Desktop Wallpaper</span>
+                <span style={{ color: '#0a84ff', textTransform: 'capitalize' }}>{wallpaper || 'Sequoia'}</span>
+              </div>
+              <div style={{ display: 'flex', gap: 6, width: '100%', marginTop: 2 }}>
+                {WALLPAPERS.map((wp) => (
+                  <button
+                    key={wp.id}
+                    className={`mac-cc-wp-btn ${wallpaper === wp.id ? 'active' : ''}`}
+                    onClick={() => onSelectWallpaper && onSelectWallpaper(wp.id)}
+                    title={wp.name}
+                  >
+                    <span className="mac-cc-wp-preview" style={{ background: wp.preview }} />
+                    <span className="mac-cc-wp-name">{wp.name.split(' ')[0]}</span>
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -383,6 +530,27 @@ export default function MacMenuBar({ onOpenSearch, theme, onToggleTheme }) {
                   <span>Host: {systemMetrics?.hostname || 'AYUSH'}</span>
                   <span>Latency: {latencyMs || 12}ms</span>
                 </div>
+              </div>
+            </div>
+
+            {/* Launchpad & Tour Quick Buttons */}
+            <div className="mac-cc-card" onClick={() => { setShowControlCenter(false); onOpenLaunchpad(); }} style={{ cursor: 'pointer' }}>
+              <div className="mac-cc-card-icon" style={{ background: '#30d158' }}>
+                🚀
+              </div>
+              <div className="mac-cc-card-info">
+                <div className="mac-cc-card-title">Launchpad</div>
+                <div className="mac-cc-card-sub">All 10 Apps</div>
+              </div>
+            </div>
+
+            <div className="mac-cc-card" onClick={() => { setShowControlCenter(false); onOpenTour(); }} style={{ cursor: 'pointer' }}>
+              <div className="mac-cc-card-icon" style={{ background: '#ff9f0a' }}>
+                📖
+              </div>
+              <div className="mac-cc-card-info">
+                <div className="mac-cc-card-title">Guided Tour</div>
+                <div className="mac-cc-card-sub">Quick Start</div>
               </div>
             </div>
 

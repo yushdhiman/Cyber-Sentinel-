@@ -5,18 +5,19 @@ import { useAuth } from '../context/AuthContext';
 export default function Login() {
   const { login, verifyMFA } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+
+  const [email, setEmail] = useState('admin@sentinel.local');
+  const [password, setPassword] = useState('Admin@Sentinel2026!');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   // MFA Challenge State
-  const [mfaChallenge, setMfaChallenge] = useState(null); // { mfaTicket, email, mfaType }
+  const [mfaChallenge, setMfaChallenge] = useState(null);
   const [totpCode, setTotpCode] = useState('');
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  async function handleAuthenticate(e) {
+    if (e) e.preventDefault();
     setError('');
     setLoading(true);
     try {
@@ -25,7 +26,7 @@ export default function Login() {
         setMfaChallenge({
           mfaTicket: res.mfaTicket,
           email: res.email,
-          mfaType: res.mfaType || 'totp'
+          mfaType: res.mfaType || 'totp',
         });
         setTotpCode('');
         return;
@@ -56,213 +57,241 @@ export default function Login() {
     }
   }
 
-  return (
-    <div className="auth-split-container">
-      {/* Visual Cyberpunk Banner Side */}
-      <div className="auth-visual-side">
-        <h1 className="auth-visual-title">CYBER SENTINEL</h1>
-        <p className="auth-visual-text">
-          Advanced Threat Intelligence &amp; Neural Network Security Operations Command Center. Continuous system diagnostics and WAF mitigation sandboxing.
-        </p>
-      </div>
+  const handleQuickDemoLogin = () => {
+    setEmail('admin@sentinel.local');
+    setPassword('Admin@Sentinel2026!');
+    setError('');
+  };
 
-      {/* Login Credentials / MFA Challenge Form Side */}
-      <div className="auth-form-side">
-        <div className="auth-card">
-          <div className="brand auth-brand">
-            <span className="brand-mark">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 0 8px var(--accent-cyan-dim))' }}>
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-              </svg>
-            </span>
-            <span className="brand-name" style={{ fontSize: '20px', letterSpacing: '0.05em', textShadow: '0 0 8px var(--accent-cyan-dim)' }}>
-              {mfaChallenge ? 'MFA VERIFICATION' : 'COMMAND GATEWAY'}
-            </span>
+  return (
+    <div className="web-auth-page">
+      <div className="web-auth-grid">
+        {/* Left Hero Brand Panel */}
+        <div className="web-auth-hero-pane">
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 28 }}>
+              <div
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 12,
+                  background: 'linear-gradient(135deg, rgba(0,212,255,0.3), rgba(0,255,136,0.15))',
+                  border: '1px solid rgba(0,212,255,0.5)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 0 24px rgba(0,212,255,0.3)',
+                }}
+              >
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#00d4ff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+              </div>
+              <div>
+                <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: '0.08em', color: '#fff', fontFamily: 'Space Grotesk, sans-serif' }}>
+                  CYBER SENTINEL
+                </div>
+                <div style={{ fontSize: 11, color: '#00d4ff', fontWeight: 700, letterSpacing: '0.05em' }}>
+                  ENTERPRISE DEFENSE PLATFORM
+                </div>
+              </div>
+            </div>
+
+            <h1 style={{ fontSize: 28, fontWeight: 800, color: '#f8fafc', lineHeight: 1.25, marginBottom: 14 }}>
+              Autonomous Host &amp; Network SOC Defense
+            </h1>
+
+            <p style={{ fontSize: 13.5, color: '#94a3b8', lineHeight: 1.6, marginBottom: 32 }}>
+              Enterprise-grade real-time security telemetry, zero-day threat correlation, and automated incident containment engineered for modern organizations.
+            </p>
+
+            {/* Feature Highlights */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span style={{ fontSize: 16 }}>🛡️</span>
+                <span style={{ fontSize: 13, color: '#cbd5e1' }}>
+                  <strong>Heuristic SIEM Detection</strong> with real-time port audit
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span style={{ fontSize: 16 }}>⚡</span>
+                <span style={{ fontSize: 13, color: '#cbd5e1' }}>
+                  <strong>Dual-Control Autonomous Remediation</strong> &amp; hash chains
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span style={{ fontSize: 16 }}>🤖</span>
+                <span style={{ fontSize: 13, color: '#cbd5e1' }}>
+                  <strong>Gemini AI Security Copilot</strong> with reasoning telemetry
+                </span>
+              </div>
+            </div>
           </div>
 
-          <p className="auth-subtitle" style={{ fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '20px' }}>
-            {mfaChallenge ? 'Time-Based One-Time Password (TOTP)' : 'Operator Authentication & Access Control'}
-          </p>
+          {/* Compliance Footer */}
+          <div style={{ paddingTop: 24, borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 11, color: '#64748b' }}>
+              NIST SP 800-61 · SOC 2 Type II · ISO 27001
+            </span>
+            <span style={{ fontSize: 11, color: '#00ff88', fontWeight: 700 }}>
+              ● 24/7 SENSORS ONLINE
+            </span>
+          </div>
+        </div>
 
-          {/* Render MFA Challenge View if Required */}
+        {/* Right Authentication Form Panel */}
+        <div className="web-auth-form-pane">
+          <div style={{ marginBottom: 24 }}>
+            <h2 style={{ fontSize: 22, fontWeight: 800, color: '#f8fafc', marginBottom: 6 }}>
+              {mfaChallenge ? 'Two-Factor Authentication' : 'Mission Command Sign-In'}
+            </h2>
+            <p style={{ fontSize: 13, color: '#94a3b8' }}>
+              {mfaChallenge
+                ? 'Enter the 6-digit verification code from your authenticator app.'
+                : 'Enter your clearance credentials to access the SOC operations center.'}
+            </p>
+          </div>
+
+          {/* Quick Demo Credentials Fill Button */}
+          {!mfaChallenge && (
+            <button type="button" className="web-demo-fill-btn" onClick={handleQuickDemoLogin}>
+              <span>⚡</span>
+              <span>Quick-Fill Demo Credentials (Admin)</span>
+            </button>
+          )}
+
+          {error && (
+            <div
+              style={{
+                padding: '10px 14px',
+                borderRadius: 8,
+                background: 'rgba(255, 51, 102, 0.12)',
+                border: '1px solid rgba(255, 51, 102, 0.35)',
+                color: '#ff3366',
+                fontSize: 12.5,
+                marginBottom: 16,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <span>⚠</span>
+              <span>{error}</span>
+            </div>
+          )}
+
           {mfaChallenge ? (
-            <form onSubmit={handleMfaSubmit} className="auth-form">
-              <div style={{
-                padding: '14px',
-                background: 'rgba(0, 212, 255, 0.08)',
-                border: '1px solid rgba(0, 212, 255, 0.25)',
-                borderRadius: '8px',
-                marginBottom: '16px',
-                fontSize: '12px',
-                color: 'var(--text-dim)',
-                lineHeight: 1.5
-              }}>
-                <div style={{ color: 'var(--accent-cyan)', fontWeight: 700, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span>🛡️</span> AUTHENTICATOR APP REQUIRED
-                </div>
-                Enter the 6-digit security code generated by <strong>Google Authenticator</strong>, <strong>Microsoft Authenticator</strong>, or <strong>Authy</strong>.
-                <div style={{ marginTop: '8px', fontSize: '11px', color: 'var(--text-faint)' }}>
-                  Target: <code>{mfaChallenge.email}</code>
+            /* MFA Challenge Form */
+            <form onSubmit={handleMfaSubmit}>
+              <div className="web-auth-input-group">
+                <label className="web-auth-label">Authenticator Passcode (TOTP)</label>
+                <div className="web-auth-input-wrap">
+                  <input
+                    type="text"
+                    maxLength={6}
+                    autoFocus
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
+                    placeholder="000000"
+                    style={{
+                      letterSpacing: '0.4em',
+                      textAlign: 'center',
+                      fontSize: 20,
+                      fontWeight: 800,
+                    }}
+                    className="web-auth-input"
+                  />
                 </div>
               </div>
 
-              <label>
-                AUTHENTICATOR 6-DIGIT CODE
-                <input 
-                  type="text" 
-                  maxLength={6}
-                  value={totpCode} 
-                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))} 
-                  required 
-                  placeholder="000000" 
-                  autoComplete="one-time-code"
-                  autoFocus
-                  style={{
-                    fontSize: '20px',
-                    letterSpacing: '0.25em',
-                    textAlign: 'center',
-                    fontFamily: 'JetBrains Mono, monospace',
-                    fontWeight: 800,
-                    color: 'var(--accent-cyan)',
-                    marginTop: '6px'
-                  }}
-                />
-              </label>
-
-              {error && (
-                <div 
-                  className="form-error"
-                  style={{
-                    padding: '10px 14px',
-                    background: 'rgba(255, 68, 68, 0.15)',
-                    border: '1px solid rgba(255, 68, 68, 0.4)',
-                    borderRadius: '6px',
-                    color: '#ff6b6b',
-                    fontSize: '12px',
-                    marginBottom: '12px'
-                  }}
-                >
-                  {error}
-                </div>
-              )}
-
-              <button 
-                type="submit" 
-                className="btn-primary" 
-                disabled={loading} 
-                style={{ padding: '12px', fontSize: '14px', fontWeight: '700', letterSpacing: '0.05em', marginTop: '8px' }}
-              >
-                {loading ? 'VERIFYING CODE...' : 'CONFIRM MFA CODE'}
+              <button type="submit" disabled={loading} className="web-auth-submit-btn">
+                {loading ? 'Verifying Code...' : 'Verify & Enter Console →'}
               </button>
 
               <button
                 type="button"
-                onClick={() => { setMfaChallenge(null); setError(''); }}
+                onClick={() => setMfaChallenge(null)}
                 style={{
                   width: '100%',
-                  marginTop: '12px',
+                  marginTop: 12,
                   background: 'transparent',
                   border: 'none',
-                  color: 'var(--text-faint)',
-                  fontSize: '12px',
+                  color: '#94a3b8',
+                  fontSize: 12,
                   cursor: 'pointer',
-                  textDecoration: 'underline'
                 }}
               >
-                ← Back to Password Login
+                ← Back to standard login
               </button>
             </form>
           ) : (
-            /* Standard Password Form (Step 1) */
-            <>
-              <form onSubmit={handleSubmit} className="auth-form">
-                <label>
-                  OPERATOR ID (EMAIL)
-                  <input 
-                    type="email" 
-                    value={email} 
-                    onChange={(e) => setEmail(e.target.value)} 
-                    required 
-                    placeholder="analyst@sentinel.local" 
-                    autoComplete="email"
+            /* Standard Password Form */
+            <form onSubmit={handleAuthenticate}>
+              <div className="web-auth-input-group">
+                <label className="web-auth-label">Operator Email Address</label>
+                <div className="web-auth-input-wrap">
+                  <span style={{ marginRight: 10, opacity: 0.6 }}>✉</span>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="operator@sentinel.defense"
+                    required
+                    className="web-auth-input"
                   />
-                </label>
+                </div>
+              </div>
 
-                <label>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span>ACCESS PASSCODE</span>
-                    <span style={{ fontSize: '10px', color: 'var(--accent-green)', fontFamily: 'Space Grotesk' }}>Secured</span>
-                  </div>
-                  <div style={{ position: 'relative', marginTop: '6px' }}>
-                    <input 
-                      type={showPassword ? 'text' : 'password'} 
-                      value={password} 
-                      onChange={(e) => setPassword(e.target.value)} 
-                      required 
-                      placeholder="••••••••" 
-                      autoComplete="current-password"
-                      style={{ paddingRight: '42px', marginTop: 0 }} 
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(p => !p)}
-                      style={{
-                        position: 'absolute',
-                        right: '12px',
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        background: 'none',
-                        border: 'none',
-                        cursor: 'pointer',
-                        color: 'var(--text-faint)',
-                        fontSize: '14px',
-                        padding: 0,
-                        lineHeight: 1,
-                      }}
-                      title={showPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showPassword ? '🙈' : '👁️'}
-                    </button>
-                  </div>
-                </label>
-
-                {error && (
-                  <div 
-                    className="form-error"
+              <div className="web-auth-input-group">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label className="web-auth-label">Passcode</label>
+                  <Link
+                    to="/forgot-password"
+                    style={{ fontSize: 11.5, color: '#00d4ff', textDecoration: 'none' }}
+                  >
+                    Forgot passcode?
+                  </Link>
+                </div>
+                <div className="web-auth-input-wrap">
+                  <span style={{ marginRight: 10, opacity: 0.6 }}>🔒</span>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    required
+                    className="web-auth-input"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
                     style={{
-                      padding: '10px 14px',
-                      background: 'rgba(255, 68, 68, 0.15)',
-                      border: '1px solid rgba(255, 68, 68, 0.4)',
-                      borderRadius: '6px',
-                      color: '#ff6b6b',
-                      fontSize: '12px',
-                      marginBottom: '12px'
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#94a3b8',
+                      cursor: 'pointer',
+                      fontSize: 14,
+                      padding: 4,
                     }}
                   >
-                    {error}
-                  </div>
-                )}
-
-                <button 
-                  type="submit" 
-                  className="btn-primary" 
-                  disabled={loading} 
-                  style={{ padding: '12px', fontSize: '14px', fontWeight: '700', letterSpacing: '0.05em', marginTop: '8px' }}
-                >
-                  {loading ? 'AUTHENTICATING...' : 'ENTER COMMAND CENTER'}
-                </button>
-              </form>
-
-              <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                <Link to="/forgot-password" style={{ color: 'var(--text-faint)', textDecoration: 'none' }}>
-                  Forgot passcode?
-                </Link>
-                <Link to="/register" style={{ color: 'var(--accent-cyan)', textDecoration: 'none' }}>
-                  Deploy new operator card →
-                </Link>
+                    {showPassword ? '🙈' : '👁️'}
+                  </button>
+                </div>
               </div>
-            </>
+
+              <button type="submit" disabled={loading} className="web-auth-submit-btn">
+                {loading ? 'Authenticating Clearance...' : 'Authenticate & Enter Console →'}
+              </button>
+            </form>
           )}
+
+          {/* Footer links */}
+          <div style={{ marginTop: 24, textAlign: 'center', fontSize: 12.5, color: '#94a3b8' }}>
+            Need new operator clearance?{' '}
+            <Link to="/register" style={{ color: '#00d4ff', fontWeight: 700, textDecoration: 'none' }}>
+              Register Profile
+            </Link>
+          </div>
         </div>
       </div>
     </div>

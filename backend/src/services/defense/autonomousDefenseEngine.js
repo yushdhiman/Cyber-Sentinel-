@@ -91,7 +91,7 @@ class AutonomousDefenseEngine {
     const blockedList = new Set(securityStore.getBlockedIps().map(b => b.ip));
 
     for (const evt of events) {
-      if (evt.severity === 'CRITICAL' || evt.severity === 'HIGH' || evt.threatIntelMatch) {
+      if ((evt.severity === 'CRITICAL' || evt.severity === 'HIGH') && (evt.malware || (evt.confidence && evt.confidence >= 85))) {
         const ip = evt.sourceIp;
         if (!blockedList.has(ip)) {
           // Autonomously contain IP

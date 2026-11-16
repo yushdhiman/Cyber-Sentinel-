@@ -84,7 +84,7 @@ function isPublicIp(ip) {
 }
 
 /**
- * Parse Windows netstat output into connection objects
+ * Parse Windows / Linux netstat output into connection objects
  */
 function parseNetstatOutput(output) {
   const connections = [];
@@ -110,18 +110,123 @@ function parseNetstatOutput(output) {
 }
 
 /**
- * Run netstat on Windows to get real active connections with PIDs
+ * Parse macOS lsof -iTCP -n -P output
+ */
+function parseLsofOutput(output) {
+  const connections = [];
+  const lines = output.split('\n');
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('COMMAND')) continue;
+    const parts = trimmed.split(/\s+/);
+    if (parts.length < 9) continue;
+    const procName = parts[0];
+    const pid = parseInt(parts[1]) || null;
+    const proto = parts[7] || 'TCP';
+    const nameCol = parts.slice(8).join(' ');
+
+    const arrowMatch = nameCol.match(/(\S+):(\d+)->(\S+):(\d+)\s*\(([^)]+)\)/);
+    if (arrowMatch) {
+      connections.push({
+        proto,
+        localIp: arrowMatch[1],
+        localPort: parseInt(arrowMatch[2]),
+        remoteIp: arrowMatch[3],
+        remotePort: parseInt(arrowMatch[4]),
+        state: arrowMatch[5] || 'ESTABLISHED',
+        pid,
+        procName,
+      });
+      continue;
+    }
+
+    const listenMatch = nameCol.match(/(\S+):(\d+)\s*\((LISTEN)\)/i);
+    if (listenMatch) {
+      connections.push({
+        proto,
+        localIp: listenMatch[1] === '*' ? '0.0.0.0' : listenMatch[1],
+        localPort: parseInt(listenMatch[2]),
+        remoteIp: '0.0.0.0',
+        remotePort: 0,
+        state: 'LISTEN',
+        pid,
+        procName,
+      });
+    }
+  }
+  return connections;
+}
+
+/**
+ * Run native OS socket inspection (Windows netstat, macOS lsof, Linux ss)
  */
 function getRealConnections() {
   return new Promise((resolve) => {
-    const isWin = os.platform() === 'win32';
-    const cmd = isWin ? 'netstat -ano -p TCP' : 'ss -tunap 2>/dev/null || netstat -tun 2>/dev/null || true';
-    exec(cmd, { timeout: 8000, windowsHide: true }, (err, stdout) => {
-      if (err || !stdout) {
-        resolve([]);
-        return;
+    const platform = os.platform();
+    if (platform === 'win32') {
+      exec('netstat -ano -p TCP', { timeout: 8000, windowsHide: true }, (err, stdout) => {
+        if (err || !stdout) return resolve([]);
+        resolve(parseNetstatOutput(stdout));
+      });
+    } else if (platform === 'darwin') {
+      exec('lsof -iTCP -n -P 2>/dev/null', { timeout: 8000 }, (err, stdout) => {
+        if (!err && stdout) return resolve(parseLsofOutput(stdout));
+        exec('netstat -an -p tcp 2>/dev/null', { timeout: 8000 }, (nErr, nOut) => {
+          if (nErr || !nOut) return resolve([]);
+          resolve(parseNetstatOutput(nOut));
+        });
+      });
+    } else {
+      exec('ss -tupan 2>/dev/null || ss -tunap 2>/dev/null || netstat -tunap 2>/dev/null || netstat -tun 2>/dev/null', { timeout: 8000 }, (err, stdout) => {
+        if (err || !stdout) return resolve([]);
+        resolve(parseNetstatOutput(stdout));
+      });
+    }
+  });
+}
+
+let processMapCache = {};
+let lastProcessMapFetch = 0;
+
+/**
+ * Fetch bulk PID -> ProcessName map (cached for 15s)
+ */
+function getProcessMap() {
+  return new Promise((resolve) => {
+    const now = Date.now();
+    if (now - lastProcessMapFetch < 15000 && Object.keys(processMapCache).length > 0) {
+      return resolve(processMapCache);
+    }
+    const platform = os.platform();
+    const cmd = platform === 'win32'
+      ? 'powershell -NoProfile -Command "Get-Process | Select-Object -Property Id, ProcessName | ConvertTo-Json -Compress"'
+      : 'ps -eo pid,comm 2>/dev/null || ps -e -o pid,comm 2>/dev/null';
+    exec(cmd, { timeout: 4000, windowsHide: true }, (err, stdout) => {
+      if (err || !stdout) return resolve(processMapCache);
+      try {
+        if (platform === 'win32') {
+          const arr = JSON.parse(stdout);
+          const map = {};
+          (Array.isArray(arr) ? arr : [arr]).forEach(p => {
+            if (p.Id && p.ProcessName) map[p.Id] = p.ProcessName;
+          });
+          processMapCache = map;
+        } else {
+          const map = {};
+          stdout.split('\n').forEach(line => {
+            const parts = line.trim().split(/\s+/);
+            if (parts.length >= 2) {
+              const pid = parseInt(parts[0]);
+              if (!isNaN(pid)) map[pid] = parts.slice(1).join(' ').replace(/^.*\//, '');
+            }
+          });
+          processMapCache = map;
+        }
+        lastProcessMapFetch = Date.now();
+        resolve(processMapCache);
+      } catch {
+        resolve(processMapCache);
       }
-      resolve(parseNetstatOutput(stdout));
     });
   });
 }
@@ -130,14 +235,15 @@ function getRealConnections() {
  * Get actual running process info for a PID
  */
 function getProcessName(pid) {
+  if (!pid) return Promise.resolve('System');
+  if (processMapCache[pid]) return Promise.resolve(processMapCache[pid]);
   return new Promise((resolve) => {
-    if (!pid) return resolve('Unknown');
     if (os.platform() === 'win32') {
       exec(
         `powershell -NoProfile -Command "Get-Process -Id ${pid} -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name"`,
         { timeout: 3000, windowsHide: true },
         (err, stdout) => {
-          resolve(stdout?.trim() || 'Unknown');
+          resolve(stdout?.trim() || 'Host Process');
         }
       );
     } else {
@@ -145,7 +251,7 @@ function getProcessName(pid) {
         `ps -p ${pid} -o comm= 2>/dev/null`,
         { timeout: 3000 },
         (err, stdout) => {
-          resolve(stdout?.trim() || 'Unknown');
+          resolve(stdout?.trim() || 'Host Process');
         }
       );
     }
@@ -165,8 +271,8 @@ function checkIocPool(ip, iocPool) {
  * Main scan: get real active connections, check against IOC pool,
  * flag suspicious ports, and return structured attack-like events.
  */
-async function scanLocalConnections(iocPool = []) {
-  const connections = await getRealConnections();
+async function scanLocalConnections(iocPool = [], includeAllPublic = true) {
+  const [connections, procMap] = await Promise.all([getRealConnections(), getProcessMap()]);
   const events = [];
   const seenIps = new Set();
 
@@ -178,15 +284,26 @@ async function scanLocalConnections(iocPool = []) {
     const iocMatch = checkIocPool(conn.remoteIp, iocPool);
     const portInfo = SUSPICIOUS_PORTS[conn.remotePort] || SUSPICIOUS_PORTS[conn.localPort];
 
-    // Only report if: IOC match OR suspicious port
-    if (!iocMatch && !portInfo) continue;
+    if (!includeAllPublic && !iocMatch && !portInfo) continue;
 
     const geo = guessGeo(conn.remoteIp);
-    const severity = iocMatch?.severity || portInfo?.severity || 'MEDIUM';
-    const type = iocMatch?.type || portInfo?.type || 'Suspicious Connection';
-    const mitreTechnique = iocMatch?.mitreTechnique || portInfo?.mitre || 'T1071 Application Layer Protocol';
-    // In real host telemetry, blocked is determined by firewall / blocklist state, not a coin flip
-    const blocked = false; // Real connection detected active; will be true if subsequently contained/blocked
+    const procName = conn.pid ? (procMap[conn.pid] || 'Host Process') : 'System Kernel';
+    let severity = 'LOW';
+    let type = conn.remotePort === 443 ? 'Monitored TLS Socket' : conn.remotePort === 80 ? 'Monitored HTTP Stream' : `Active Socket (Port ${conn.remotePort})`;
+    let mitreTechnique = 'T1071 - Standard Application Layer Protocol';
+    let threatIntelMatch = `Active Host Socket (${conn.proto}) · Verified Clean`;
+
+    if (iocMatch) {
+      severity = iocMatch.severity || 'CRITICAL';
+      type = iocMatch.type || 'Malware C2 Communication';
+      mitreTechnique = iocMatch.mitreTechnique || 'T1071.001 - Web Protocols: Command & Control';
+      threatIntelMatch = `Feodo/ThreatFox IOC Match [${iocMatch.malware || 'Malware'}]`;
+    } else if (portInfo) {
+      severity = portInfo.severity || 'HIGH';
+      type = portInfo.type;
+      mitreTechnique = portInfo.mitre;
+      threatIntelMatch = `Exposed High-Risk Port ${conn.remotePort || conn.localPort}`;
+    }
 
     events.push({
       id: `local-${Date.now()}-${conn.remoteIp.replace(/\./g, '')}`,
@@ -204,20 +321,20 @@ async function scanLocalConnections(iocPool = []) {
       type,
       malware: iocMatch?.malware || null,
       severity,
-      blocked,
-      targetService: SUSPICIOUS_PORTS[conn.localPort]?.type.split(' ')[0] || `Port ${conn.localPort}`,
+      blocked: false,
+      targetService: SUSPICIOUS_PORTS[conn.localPort]?.type.split(' ')[0] || (conn.remotePort === 443 ? 'HTTPS' : conn.remotePort === 80 ? 'HTTP' : `Port ${conn.localPort}`),
       protocol: conn.proto,
-      bytesTransferred: null, // Omit fabrication when OS socket counters unavailable
+      bytesTransferred: null,
       packets: null,
       mitreTechnique,
-      payloadSnippet: iocMatch?.payloadSnippet || null,
-      remediation: iocMatch?.remediation || `Inspect process PID ${conn.pid} and restrict outbound traffic to ${conn.remoteIp}:${conn.remotePort}.`,
-      confidence: iocMatch ? (iocMatch.confidence || 90) : 60,
-      threatIntelMatch: iocMatch
-        ? `ThreatFox IOC Match — ${conn.remoteIp}`
-        : `Suspicious Port ${conn.remotePort} — Active host socket`,
+      payloadSnippet: iocMatch?.payloadSnippet || `[AUTHENTIC HOST SOCKET] ${conn.proto} ${conn.localIp}:${conn.localPort} -> ${conn.remoteIp}:${conn.remotePort} (${conn.state}) · ${procName} (PID ${conn.pid || 'System'})`,
+      remediation: iocMatch?.remediation || `Verify outbound communication to ${conn.remoteIp} from ${procName} (PID ${conn.pid || 'System'}).`,
+      confidence: iocMatch ? (iocMatch.confidence || 95) : (portInfo ? 75 : 50),
+      threatIntelMatch,
       localSource: true,
       pid: conn.pid,
+      processName: procName,
+      state: conn.state,
     });
   }
 
@@ -225,50 +342,122 @@ async function scanLocalConnections(iocPool = []) {
 }
 
 /**
- * Get real open listening ports on the machine
+ * Get real open listening ports on the machine (Windows netstat, macOS lsof, Linux ss)
  */
 function getListeningPorts() {
-  return new Promise((resolve) => {
-    const isWin = os.platform() === 'win32';
-    const cmd = isWin ? 'netstat -ano -p TCP' : 'ss -tln 2>/dev/null || netstat -tln 2>/dev/null || true';
-    exec(cmd, { timeout: 6000, windowsHide: true }, (err, stdout) => {
-      if (err || !stdout) return resolve([]);
-      const ports = [];
-      const lines = stdout.split('\n');
-      for (const line of lines) {
-        if (!line.includes('LISTEN')) continue;
-        const m = line.trim().match(/:(\d+)\s+.*(?:LISTEN|\b0\.0\.0\.0|\b::)/i) || line.trim().match(/TCP\s+\S+:(\d+)\s+\S+\s+LISTENING\s*(\d+)?/i);
-        if (m) {
-          const port = parseInt(m[1]);
-          const pid = m[2] ? parseInt(m[2]) : null;
-          if (port > 0 && port < 65535 && !ports.some(p => p.port === port)) {
-            ports.push({
-              port,
-              pid,
-              risky: !!SUSPICIOUS_PORTS[port],
-              service: SUSPICIOUS_PORTS[port]?.type.split(' ')[0] || `Port ${port}`,
-            });
+  return new Promise(async (resolve) => {
+    const platform = os.platform();
+    const procMap = await getProcessMap();
+
+    if (platform === 'win32') {
+      exec('netstat -ano -p TCP', { timeout: 6000, windowsHide: true }, (err, stdout) => {
+        if (err || !stdout) return resolve([]);
+        const ports = [];
+        const lines = stdout.split('\n');
+        for (const line of lines) {
+          if (!line.includes('LISTENING') && !line.includes('LISTEN')) continue;
+          const m = line.trim().match(/TCP\s+\S+:(\d+)\s+\S+\s+LISTENING\s*(\d+)?/i) || line.trim().match(/:(\d+)\s+.*(?:LISTEN|\b0\.0\.0\.0|\b::)/i);
+          if (m) {
+            const port = parseInt(m[1]);
+            const pid = m[2] ? parseInt(m[2]) : null;
+            if (port > 0 && port < 65535 && !ports.some(p => p.port === port)) {
+              const procName = pid ? (procMap[pid] || 'Host Process') : (port === 445 || port === 135 ? 'System (Kernel)' : 'System');
+              ports.push({
+                port,
+                pid,
+                processName: procName,
+                risky: !!SUSPICIOUS_PORTS[port],
+                service: SUSPICIOUS_PORTS[port]?.type.split(' ')[0] || `Port ${port}`,
+              });
+            }
           }
         }
-      }
-      resolve(ports.slice(0, 20));
-    });
+        resolve(ports.slice(0, 20));
+      });
+    } else if (platform === 'darwin') {
+      // macOS native lsof for listening TCP sockets
+      exec('lsof -iTCP -sTCP:LISTEN -n -P 2>/dev/null', { timeout: 6000 }, (err, stdout) => {
+        if (err || !stdout) return resolve([]);
+        const ports = [];
+        const lines = stdout.split('\n');
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed.startsWith('COMMAND')) continue;
+          const parts = trimmed.split(/\s+/);
+          if (parts.length < 9) continue;
+          const procName = parts[0];
+          const pid = parseInt(parts[1]) || null;
+          const nameCol = parts.slice(8).join(' ');
+          const m = nameCol.match(/:(\d+)\s*\(/);
+          if (m) {
+            const port = parseInt(m[1]);
+            if (port > 0 && port < 65535 && !ports.some(p => p.port === port)) {
+              ports.push({
+                port,
+                pid,
+                processName: procName || (pid ? procMap[pid] : 'Host Process'),
+                risky: !!SUSPICIOUS_PORTS[port],
+                service: SUSPICIOUS_PORTS[port]?.type.split(' ')[0] || `Port ${port}`,
+              });
+            }
+          }
+        }
+        resolve(ports.slice(0, 20));
+      });
+    } else {
+      // Linux ss / netstat
+      exec('ss -tlnp 2>/dev/null || netstat -tlnp 2>/dev/null || ss -tln 2>/dev/null', { timeout: 6000 }, (err, stdout) => {
+        if (err || !stdout) return resolve([]);
+        const ports = [];
+        const lines = stdout.split('\n');
+        for (const line of lines) {
+          if (!line.includes('LISTEN')) continue;
+          const m = line.trim().match(/:(\d+)\s+/);
+          if (m) {
+            const port = parseInt(m[1]);
+            if (port > 0 && port < 65535 && !ports.some(p => p.port === port)) {
+              ports.push({
+                port,
+                pid: null,
+                processName: 'Host Process',
+                risky: !!SUSPICIOUS_PORTS[port],
+                service: SUSPICIOUS_PORTS[port]?.type.split(' ')[0] || `Port ${port}`,
+              });
+            }
+          }
+        }
+        resolve(ports.slice(0, 20));
+      });
+    }
   });
 }
 
 /**
- * Get active established connections count for the metrics panel
+ * Get active established connections count for the metrics panel (Windows, macOS, Linux)
  */
 function getConnectionCount() {
   return new Promise((resolve) => {
-    const isWin = os.platform() === 'win32';
-    const cmd = isWin ? 'netstat -ano -p TCP' : 'ss -t 2>/dev/null || netstat -t 2>/dev/null || true';
-    exec(cmd, { timeout: 5000, windowsHide: true }, (err, stdout) => {
-      if (err || !stdout) return resolve(0);
-      const lines = stdout.split('\n');
-      const established = lines.filter(l => l.includes('ESTABLISHED') || l.includes('ESTAB'));
-      resolve(established.length);
-    });
+    const platform = os.platform();
+    if (platform === 'win32') {
+      exec('netstat -ano -p TCP', { timeout: 5000, windowsHide: true }, (err, stdout) => {
+        if (err || !stdout) return resolve(0);
+        const lines = stdout.split('\n');
+        const established = lines.filter(l => l.includes('ESTABLISHED') || l.includes('ESTAB'));
+        resolve(established.length);
+      });
+    } else if (platform === 'darwin') {
+      exec('lsof -iTCP -sTCP:ESTABLISHED -n -P 2>/dev/null', { timeout: 5000 }, (err, stdout) => {
+        if (err || !stdout) return resolve(0);
+        const lines = stdout.split('\n').filter(l => l.trim() && !l.startsWith('COMMAND'));
+        resolve(lines.length);
+      });
+    } else {
+      exec('ss -t state established 2>/dev/null || netstat -tn 2>/dev/null', { timeout: 5000 }, (err, stdout) => {
+        if (err || !stdout) return resolve(0);
+        const lines = stdout.split('\n').filter(l => l.includes('ESTAB'));
+        resolve(lines.length);
+      });
+    }
   });
 }
 

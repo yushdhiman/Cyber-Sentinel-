@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 const DOCK_APPS = [
   {
     to: '/',
-    label: 'Dashboard',
+    label: 'Dashboard & Radar',
     color: '#0a84ff',
     icon: (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
@@ -26,17 +26,6 @@ const DOCK_APPS = [
     ),
   },
   {
-    to: '/threat-intel',
-    label: 'Threat Intel',
-    color: '#ff9f0a',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
-        <line x1="4" y1="22" x2="4" y2="15"></line>
-      </svg>
-    ),
-  },
-  {
     to: '/assistant',
     label: 'AI Copilot',
     color: '#bf5af2',
@@ -49,8 +38,19 @@ const DOCK_APPS = [
     ),
   },
   {
+    to: '/threat-intel',
+    label: 'Threat Radar & IOCs',
+    color: '#ff9f0a',
+    icon: (
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+        <line x1="4" y1="22" x2="4" y2="15"></line>
+      </svg>
+    ),
+  },
+  {
     to: '/log-analyzer',
-    label: 'Log Analyzer',
+    label: 'SIEM Log Analyzer',
     color: '#30d158',
     icon: (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
@@ -65,7 +65,7 @@ const DOCK_APPS = [
   },
   {
     to: '/vuln-scanner',
-    label: 'Vuln Scanner',
+    label: 'Vulnerability Scanner',
     color: '#ffd60a',
     icon: (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
@@ -97,7 +97,7 @@ const DOCK_APPS = [
   },
   {
     to: '/security-tools',
-    label: 'Security Tools',
+    label: 'Security Suite',
     color: '#5e5ce6',
     icon: (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
@@ -107,7 +107,7 @@ const DOCK_APPS = [
   },
   {
     to: '/profile',
-    label: 'Settings & Profile',
+    label: 'Operator Clearance',
     color: '#98989d',
     icon: (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
@@ -118,8 +118,14 @@ const DOCK_APPS = [
   },
 ];
 
-export default function MacDock() {
+export default function MacDock({ 
+  onOpenLaunchpad, 
+  onOpenTour, 
+  isWindowMinimized, 
+  onRestoreWindow 
+}) {
   const location = useLocation();
+  const navigate = useNavigate();
   const [hoveredIdx, setHoveredIdx] = useState(null);
   const [dockVisible, setDockVisible] = useState(true);
 
@@ -130,7 +136,9 @@ export default function MacDock() {
         onClick={() => setDockVisible(true)}
         title="Restore macOS Dock"
       >
-        <span style={{ fontSize: '11px' }}>▲ Dock</span>
+        <span style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span>▲</span> Show Dock
+        </span>
       </button>
     );
   }
@@ -138,10 +146,50 @@ export default function MacDock() {
   return (
     <nav className="mac-dock-container" aria-label="macOS App Dock">
       <div className="mac-dock-shelf">
+        {/* 1. macOS Launchpad Icon */}
+        <div
+          className={`mac-dock-item-wrapper ${hoveredIdx === 'launchpad' ? 'hovered' : ''}`}
+          onMouseEnter={() => setHoveredIdx('launchpad')}
+          onMouseLeave={() => setHoveredIdx(null)}
+        >
+          {hoveredIdx === 'launchpad' && (
+            <div className="mac-dock-tooltip">
+              Launchpad (⌘L)
+            </div>
+          )}
+          <button
+            className="mac-dock-tile mac-dock-launchpad"
+            onClick={onOpenLaunchpad}
+            title="Open Launchpad (⌘L)"
+            style={{
+              background: 'linear-gradient(135deg, rgba(255,255,255,0.18), rgba(255,255,255,0.06))',
+              borderColor: 'rgba(255,255,255,0.25)',
+              color: '#fff',
+            }}
+          >
+            <div className="mac-dock-icon-inner mac-launchpad-circles">
+              <span className="mac-lp-dot dot-1" />
+              <span className="mac-lp-dot dot-2" />
+              <span className="mac-lp-dot dot-3" />
+              <span className="mac-lp-dot dot-4" />
+              <span className="mac-lp-dot dot-5" />
+              <span className="mac-lp-dot dot-6" />
+              <span className="mac-lp-dot dot-7" />
+              <span className="mac-lp-dot dot-8" />
+              <span className="mac-lp-dot dot-9" />
+            </div>
+          </button>
+          <span className="mac-dock-dot" style={{ opacity: 0 }} />
+        </div>
+
+        {/* Small subtle separator after Launchpad */}
+        <div className="mac-dock-subdivider" />
+
+        {/* 2. Main Cyber Sentinel Applications */}
         {DOCK_APPS.map((app, index) => {
           const isActive = location.pathname === app.to || (app.to !== '/' && location.pathname.startsWith(app.to));
           const isHovered = hoveredIdx === index;
-          const isNeighbor = hoveredIdx !== null && Math.abs(hoveredIdx - index) === 1;
+          const isNeighbor = typeof hoveredIdx === 'number' && Math.abs(hoveredIdx - index) === 1;
 
           return (
             <div
@@ -162,7 +210,7 @@ export default function MacDock() {
                 to={app.to}
                 className={`mac-dock-tile ${isActive ? 'active' : ''}`}
                 style={{
-                  background: `linear-gradient(135deg, ${app.color}22, ${app.color}44)`,
+                  background: `linear-gradient(135deg, ${app.color}25, ${app.color}45)`,
                   borderColor: `${app.color}55`,
                   color: app.color,
                 }}
@@ -178,14 +226,103 @@ export default function MacDock() {
           );
         })}
 
-        {/* Divider & Dock Minimize */}
+        {/* 3. Divider before Utilities */}
         <div className="mac-dock-divider" />
+
+        {/* Minimized Window Indicator if minimized */}
+        {isWindowMinimized && (
+          <div
+            className={`mac-dock-item-wrapper ${hoveredIdx === 'minimized' ? 'hovered' : ''}`}
+            onMouseEnter={() => setHoveredIdx('minimized')}
+            onMouseLeave={() => setHoveredIdx(null)}
+          >
+            {hoveredIdx === 'minimized' && (
+              <div className="mac-dock-tooltip">
+                Restore Cyber Sentinel Window
+              </div>
+            )}
+            <button
+              className="mac-dock-tile mac-dock-minimized-chip"
+              onClick={onRestoreWindow}
+              title="Click to restore Cyber Sentinel Window"
+            >
+              <div className="mac-dock-minimized-preview">
+                <span className="mac-traffic-dot mac-dot-min" style={{ width: 6, height: 6 }} />
+                <span style={{ fontSize: 9, fontWeight: 700, color: '#0a84ff' }}>CS</span>
+              </div>
+            </button>
+            <span className="mac-dock-dot active" style={{ background: '#ffbd2e' }} />
+          </div>
+        )}
+
+        {/* Guided Tour / Beginner Help */}
+        <div
+          className={`mac-dock-item-wrapper ${hoveredIdx === 'tour' ? 'hovered' : ''}`}
+          onMouseEnter={() => setHoveredIdx('tour')}
+          onMouseLeave={() => setHoveredIdx(null)}
+        >
+          {hoveredIdx === 'tour' && (
+            <div className="mac-dock-tooltip">
+              Guided Tour (Help)
+            </div>
+          )}
+          <button
+            className="mac-dock-tile"
+            onClick={onOpenTour}
+            title="Start Guided Mission Tour"
+            style={{
+              background: 'linear-gradient(135deg, rgba(255, 159, 10, 0.2), rgba(255, 159, 10, 0.4))',
+              borderColor: 'rgba(255, 159, 10, 0.5)',
+              color: '#ff9f0a',
+            }}
+          >
+            <div className="mac-dock-icon-inner" style={{ fontSize: 16, fontWeight: 800 }}>
+              ?
+            </div>
+          </button>
+          <span className="mac-dock-dot" style={{ opacity: 0 }} />
+        </div>
+
+        {/* Trash / Quarantine Bin */}
+        <div
+          className={`mac-dock-item-wrapper ${hoveredIdx === 'trash' ? 'hovered' : ''}`}
+          onMouseEnter={() => setHoveredIdx('trash')}
+          onMouseLeave={() => setHoveredIdx(null)}
+        >
+          {hoveredIdx === 'trash' && (
+            <div className="mac-dock-tooltip">
+              Threat Quarantine &amp; Bin
+            </div>
+          )}
+          <button
+            className="mac-dock-tile"
+            onClick={() => navigate('/sandbox')}
+            title="Inspect Quarantined Binaries"
+            style={{
+              background: 'linear-gradient(135deg, rgba(255, 69, 58, 0.2), rgba(255, 69, 58, 0.35))',
+              borderColor: 'rgba(255, 69, 58, 0.45)',
+              color: '#ff453a',
+            }}
+          >
+            <div className="mac-dock-icon-inner">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                <line x1="10" y1="11" x2="10" y2="17" />
+                <line x1="14" y1="11" x2="14" y2="17" />
+              </svg>
+            </div>
+          </button>
+          <span className="mac-dock-dot" style={{ opacity: 0 }} />
+        </div>
+
+        {/* Dock Minimize Arrow */}
         <button 
           className="mac-dock-hide-btn"
           onClick={() => setDockVisible(false)}
-          title="Minimize Dock"
+          title="Hide Dock"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <polyline points="6 9 12 15 18 9"></polyline>
           </svg>
         </button>

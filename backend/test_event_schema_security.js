@@ -1,3 +1,4 @@
+
 /**
  * test_event_schema_security.js
  * Comprehensive Verification & Fuzzing Suite for Cyber Sentinel Canonical Event Schema.
@@ -293,7 +294,7 @@ runTest('[DANGEROUS-STRUCTURES] Strips functions, symbols, and safely handles ci
   assert.strictEqual(sanitized.self, '[Circular Reference]');
 
   const withFunctions = {
-    func: function() { return 'evil'; },
+    func: function () { return 'evil'; },
     sym: Symbol('secret'),
     validStr: 'safe',
   };

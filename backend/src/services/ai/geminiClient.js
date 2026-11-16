@@ -11,19 +11,19 @@
 
 'use strict';
 
+let preferredModel = 'gemini-3-flash-preview';
+let lastAuthFailureTime = 0;
+
 const GEMINI_CANDIDATE_MODELS = [
   process.env.GEMINI_MODEL,
+  'gemini-3-flash-preview',
   'gemini-3.5-flash',
-  'gemini-3.5-flash-lite',
-  'gemini-3.6-flash',
-  'gemini-flash-latest',
   'gemini-3.8-flash',
-  'gemini-3.7-flash',
-  'gemini-pro-latest',
 ].filter(Boolean);
 
 function getCandidateModels() {
-  return [...new Set(GEMINI_CANDIDATE_MODELS)];
+  const models = [preferredModel, ...GEMINI_CANDIDATE_MODELS];
+  return [...new Set(models)];
 }
 
 function getApiKey(customKey = null) {
@@ -41,8 +41,13 @@ async function executeGeminiContents(contents, options = {}) {
   const apiKey = getApiKey(options.apiKey);
   if (!apiKey) return null;
 
+  // If auth failed in the last 60 seconds, don't stall the request with repeated failing network calls
+  if (Date.now() - lastAuthFailureTime < 60000 && !options.apiKey) {
+    return null;
+  }
+
   const models = getCandidateModels();
-  const timeoutMs = options.timeoutMs || 8000;
+  const timeoutMs = options.timeoutMs || 4000;
   const temperature = options.temperature ?? 0.25;
   const maxOutputTokens = options.maxOutputTokens || 4000;
   const stopSequences = options.stopSequences || [];
@@ -76,7 +81,15 @@ async function executeGeminiContents(contents, options = {}) {
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
         lastError = `${model} HTTP ${response.status}: ${errData?.error?.message || response.statusText}`;
-        console.warn(`[GeminiClient] ${lastError} — cascading to next model...`);
+
+        // Fast-fail: if API key is invalid or permissions denied, abort loop immediately
+        if (response.status === 400 || response.status === 401 || response.status === 403) {
+          lastAuthFailureTime = Date.now();
+          console.warn(`[GeminiClient] Authentication error (${response.status}) — aborting external calls.`);
+          break;
+        }
+
+        console.warn(`[GeminiClient] ${lastError} — cascading...`);
         continue;
       }
 
@@ -84,6 +97,7 @@ async function executeGeminiContents(contents, options = {}) {
       const parts = data.candidates?.[0]?.content?.parts || [];
       const text = (parts.find(p => p.text)?.text || '').trim();
       if (text) {
+        preferredModel = model; // Cache the verified working model
         return { text, model, raw: data };
       }
     } catch (err) {
@@ -92,7 +106,6 @@ async function executeGeminiContents(contents, options = {}) {
     }
   }
 
-  console.error('[GeminiClient] All Gemini models exhausted. Last error:', lastError);
   return null;
 }
 
