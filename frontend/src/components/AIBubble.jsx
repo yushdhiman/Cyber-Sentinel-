@@ -314,7 +314,7 @@ export default function AIBubble() {
     ? 'Windows 11'
     : systemMetrics?.platform === 'darwin'
       ? 'macOS'
-      : (isWindows ? 'Windows 11' : 'macOS');
+      : (navigator.userAgent.includes('Win') ? 'Windows 11' : 'macOS');
 
   return (
     <>

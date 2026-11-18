@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { RealTimeProvider } from './context/RealTimeContext';
-import { OSProvider } from './context/OSContext';
+// OSProvider removed - no OS-specific UI
 import ErrorBoundary from './components/ErrorBoundary';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
@@ -70,9 +70,7 @@ export default function App() {
     <ErrorBoundary>
       <AuthProvider>
         <RealTimeProvider>
-          <OSProvider>
-            <AppShell />
-          </OSProvider>
+          <AppShell />
         </RealTimeProvider>
       </AuthProvider>
     </ErrorBoundary>
