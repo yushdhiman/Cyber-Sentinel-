@@ -20,6 +20,7 @@ jobs:
       PORT: 5000
       SERVER_URL: http://localhost:5000
       JWT_SECRET: cyber-sentinel-ci-test-secret-key-123456789
+      NODE_PATH: ${{ github.workspace }}/backend/node_modules
 
     steps:
       - name: Checkout repository
