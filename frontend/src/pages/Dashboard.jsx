@@ -13,6 +13,7 @@ export default function Dashboard() {
   const {
     connected,
     connectionState,
+    reconnect,
     systemMetrics,
     attackFeed = [],
     timeline = [],
@@ -88,7 +89,7 @@ export default function Dashboard() {
           title="Telemetry stream unavailable"
           description="Unable to authenticate or connect to the real-time WebSocket stream."
           action={
-            <Button variant="primary" onClick={() => setRetrySeed((s) => s + 1)}>
+            <Button variant="primary" onClick={() => { setRetrySeed((s) => s + 1); reconnect?.(); }}>
               Retry Connection
             </Button>
           }

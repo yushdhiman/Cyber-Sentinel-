@@ -218,6 +218,13 @@ export function RealTimeProvider({ children }) {
               socket._isRefreshingToken = false;
             }
           }
+          // Refresh failed or unavailable — clear expired session and send to login
+          localStorage.removeItem('cs_token');
+          localStorage.removeItem('cs_refresh_token');
+          localStorage.removeItem('cs_user');
+          if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+            window.location.href = '/login';
+          }
         } else {
           setConnectionState('connecting');
         }
@@ -334,9 +341,18 @@ export function RealTimeProvider({ children }) {
 
 
 
+  const reconnect = useCallback(() => {
+    if (socketRef.current) {
+      setConnectionState('connecting');
+      socketRef.current.auth = { token: localStorage.getItem('cs_token') || token };
+      socketRef.current.connect();
+    }
+  }, [token]);
+
   const value = {
     connected,
     connectionState,
+    reconnect,
     latencyMs,
     systemMetrics,
     attackFeed,
