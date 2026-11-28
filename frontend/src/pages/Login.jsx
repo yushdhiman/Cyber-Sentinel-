@@ -1,27 +1,43 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import AuthLayout from '../components/auth/AuthLayout';
+import { Badge, Button, Card, CardBody, CardFooter, CardHeader } from '../components/ui';
 
 export default function Login() {
   const { login, verifyMFA } = useAuth();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState('admin@sentinel.local');
-  const [password, setPassword] = useState('Admin@Sentinel2026!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // MFA Challenge State
   const [mfaChallenge, setMfaChallenge] = useState(null);
   const [totpCode, setTotpCode] = useState('');
 
-  async function handleAuthenticate(e) {
-    if (e) e.preventDefault();
+  function validateLogin() {
+    const errs = {};
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      errs.email = 'Enter a valid email address.';
+    }
+    if (!password) {
+      errs.password = 'Enter your password.';
+    }
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
     setError('');
+    if (!validateLogin()) return;
+
     setLoading(true);
     try {
-      const res = await login(email, password);
+      const res = await login(email.trim(), password);
       if (res && res.mfaRequired) {
         setMfaChallenge({
           mfaTicket: res.mfaTicket,
@@ -33,7 +49,15 @@ export default function Login() {
       }
       navigate('/');
     } catch (err) {
-      setError(err.response?.data?.error || err.message || 'Authentication failed. Please verify credentials.');
+      // Do not reveal whether an email exists on auth failure
+      const status = err.response?.status;
+      if (status === 429) {
+        setError('Too many sign-in attempts. Please wait a moment and try again.');
+      } else if (status === 401 || status === 400) {
+        setError('Invalid email or password.');
+      } else {
+        setError(err.response?.data?.error || 'Unable to sign in right now. Please retry.');
+      }
     } finally {
       setLoading(false);
     }
@@ -41,259 +65,136 @@ export default function Login() {
 
   async function handleMfaSubmit(e) {
     e.preventDefault();
-    if (!totpCode || totpCode.trim().length !== 6) {
-      setError('Please enter a valid 6-digit authenticator code.');
+    setError('');
+    if (!/^\d{6}$/.test(totpCode.trim())) {
+      setFieldErrors({ totp: 'Enter the 6-digit authenticator code.' });
       return;
     }
-    setError('');
+    setFieldErrors({});
     setLoading(true);
     try {
       await verifyMFA(mfaChallenge.mfaTicket, totpCode.trim());
       navigate('/');
     } catch (err) {
-      setError(err.response?.data?.error || err.message || 'Invalid or expired authenticator code.');
+      setError(err.response?.data?.error || 'Invalid or expired authenticator code.');
     } finally {
       setLoading(false);
     }
   }
 
-  const handleQuickDemoLogin = () => {
-    setEmail('admin@sentinel.local');
-    setPassword('Admin@Sentinel2026!');
-    setError('');
-  };
-
   return (
-    <div className="web-auth-page">
-      <div className="web-auth-grid">
-        {/* Left Hero Brand Panel */}
-        <div className="web-auth-hero-pane">
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 28 }}>
-              <div
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 12,
-                  background: 'linear-gradient(135deg, rgba(0,212,255,0.3), rgba(0,255,136,0.15))',
-                  border: '1px solid rgba(0,212,255,0.5)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 0 24px rgba(0,212,255,0.3)',
-                }}
-              >
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#00d4ff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                </svg>
-              </div>
-              <div>
-                <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: '0.08em', color: '#fff', fontFamily: 'Space Grotesk, sans-serif' }}>
-                  CYBER SENTINEL
-                </div>
-                <div style={{ fontSize: 11, color: '#00d4ff', fontWeight: 700, letterSpacing: '0.05em' }}>
-                  ENTERPRISE DEFENSE PLATFORM
-                </div>
-              </div>
-            </div>
+    <AuthLayout>
+      <Card elevated>
+        <CardHeader
+          title={mfaChallenge ? 'Two-Factor Verification' : 'Sign in to Cyber Sentinel'}
+          description={
+            mfaChallenge
+              ? 'Enter the 6-digit code from your authenticator app.'
+              : 'Access your Security Operations Center console.'
+          }
+          actions={<Badge variant="accent" dot>TLS</Badge>}
+        />
+        <CardBody>
+          {!mfaChallenge ? (
+            <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cs-space-3)' }}>
+              {error && <div className="cs-alert cs-alert--error" role="alert">{error}</div>}
 
-            <h1 style={{ fontSize: 28, fontWeight: 800, color: '#f8fafc', lineHeight: 1.25, marginBottom: 14 }}>
-              Autonomous Host &amp; Network SOC Defense
-            </h1>
-
-            <p style={{ fontSize: 13.5, color: '#94a3b8', lineHeight: 1.6, marginBottom: 32 }}>
-              Enterprise-grade real-time security telemetry, zero-day threat correlation, and automated incident containment engineered for modern organizations.
-            </p>
-
-            {/* Feature Highlights */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span style={{ fontSize: 16 }}>🛡️</span>
-                <span style={{ fontSize: 13, color: '#cbd5e1' }}>
-                  <strong>Heuristic SIEM Detection</strong> with real-time port audit
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span style={{ fontSize: 16 }}>⚡</span>
-                <span style={{ fontSize: 13, color: '#cbd5e1' }}>
-                  <strong>Dual-Control Autonomous Remediation</strong> &amp; hash chains
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span style={{ fontSize: 16 }}>🤖</span>
-                <span style={{ fontSize: 13, color: '#cbd5e1' }}>
-                  <strong>Gemini AI Security Copilot</strong> with reasoning telemetry
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Compliance Footer */}
-          <div style={{ paddingTop: 24, borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 11, color: '#64748b' }}>
-              NIST SP 800-61 · SOC 2 Type II · ISO 27001
-            </span>
-            <span style={{ fontSize: 11, color: '#00ff88', fontWeight: 700 }}>
-              ● 24/7 SENSORS ONLINE
-            </span>
-          </div>
-        </div>
-
-        {/* Right Authentication Form Panel */}
-        <div className="web-auth-form-pane">
-          <div style={{ marginBottom: 24 }}>
-            <h2 style={{ fontSize: 22, fontWeight: 800, color: '#f8fafc', marginBottom: 6 }}>
-              {mfaChallenge ? 'Two-Factor Authentication' : 'Mission Command Sign-In'}
-            </h2>
-            <p style={{ fontSize: 13, color: '#94a3b8' }}>
-              {mfaChallenge
-                ? 'Enter the 6-digit verification code from your authenticator app.'
-                : 'Enter your clearance credentials to access the SOC operations center.'}
-            </p>
-          </div>
-
-          {/* Quick Demo Credentials Fill Button */}
-          {!mfaChallenge && (
-            <button type="button" className="web-demo-fill-btn" onClick={handleQuickDemoLogin}>
-              <span>⚡</span>
-              <span>Quick-Fill Demo Credentials (Admin)</span>
-            </button>
-          )}
-
-          {error && (
-            <div
-              style={{
-                padding: '10px 14px',
-                borderRadius: 8,
-                background: 'rgba(255, 51, 102, 0.12)',
-                border: '1px solid rgba(255, 51, 102, 0.35)',
-                color: '#ff3366',
-                fontSize: 12.5,
-                marginBottom: 16,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
-              <span>⚠</span>
-              <span>{error}</span>
-            </div>
-          )}
-
-          {mfaChallenge ? (
-            /* MFA Challenge Form */
-            <form onSubmit={handleMfaSubmit}>
-              <div className="web-auth-input-group">
-                <label className="web-auth-label">Authenticator Passcode (TOTP)</label>
-                <div className="web-auth-input-wrap">
-                  <input
-                    type="text"
-                    maxLength={6}
-                    autoFocus
-                    value={totpCode}
-                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
-                    placeholder="000000"
-                    style={{
-                      letterSpacing: '0.4em',
-                      textAlign: 'center',
-                      fontSize: 20,
-                      fontWeight: 800,
-                    }}
-                    className="web-auth-input"
-                  />
-                </div>
+              <div className="cs-field">
+                <label className="cs-field__label" htmlFor="login-email">Work Email</label>
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  className={`cs-input ${fieldErrors.email ? 'cs-input--error' : ''}`}
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: '' }));
+                  }}
+                  placeholder="operator@organization.com"
+                />
+                {fieldErrors.email && <span className="cs-field__error">{fieldErrors.email}</span>}
               </div>
 
-              <button type="submit" disabled={loading} className="web-auth-submit-btn">
-                {loading ? 'Verifying Code...' : 'Verify & Enter Console →'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMfaChallenge(null)}
-                style={{
-                  width: '100%',
-                  marginTop: 12,
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#94a3b8',
-                  fontSize: 12,
-                  cursor: 'pointer',
-                }}
-              >
-                ← Back to standard login
-              </button>
-            </form>
-          ) : (
-            /* Standard Password Form */
-            <form onSubmit={handleAuthenticate}>
-              <div className="web-auth-input-group">
-                <label className="web-auth-label">Operator Email Address</label>
-                <div className="web-auth-input-wrap">
-                  <span style={{ marginRight: 10, opacity: 0.6 }}>✉</span>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="operator@sentinel.defense"
-                    required
-                    className="web-auth-input"
-                  />
-                </div>
-              </div>
-
-              <div className="web-auth-input-group">
+              <div className="cs-field">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label className="web-auth-label">Passcode</label>
-                  <Link
-                    to="/forgot-password"
-                    style={{ fontSize: 11.5, color: '#00d4ff', textDecoration: 'none' }}
-                  >
-                    Forgot passcode?
+                  <label className="cs-field__label" htmlFor="login-password">Password</label>
+                  <Link to="/forgot-password" style={{ fontSize: '0.75rem', color: 'var(--cs-accent-text)', textDecoration: 'none' }}>
+                    Forgot password?
                   </Link>
                 </div>
-                <div className="web-auth-input-wrap">
-                  <span style={{ marginRight: 10, opacity: 0.6 }}>🔒</span>
+                <div className="cs-input-group">
                   <input
+                    id="login-password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    className={`cs-input cs-input--with-toggle ${fieldErrors.password ? 'cs-input--error' : ''}`}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••••"
-                    required
-                    className="web-auth-input"
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: '' }));
+                    }}
+                    placeholder="Enter your password"
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      color: '#94a3b8',
-                      cursor: 'pointer',
-                      fontSize: 14,
-                      padding: 4,
-                    }}
+                    className="cs-input-toggle"
+                    onClick={() => setShowPassword((s) => !s)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showPassword ? '🙈' : '👁️'}
+                    {showPassword ? 'Hide' : 'Show'}
                   </button>
                 </div>
+                {fieldErrors.password && <span className="cs-field__error">{fieldErrors.password}</span>}
               </div>
 
-              <button type="submit" disabled={loading} className="web-auth-submit-btn">
-                {loading ? 'Authenticating Clearance...' : 'Authenticate & Enter Console →'}
-              </button>
+              <Button type="submit" variant="primary" size="lg" loading={loading} style={{ width: '100%' }}>
+                {loading ? 'Signing in…' : 'Sign In'}
+              </Button>
+            </form>
+          ) : (
+            <form onSubmit={handleMfaSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cs-space-3)' }}>
+              {error && <div className="cs-alert cs-alert--error" role="alert">{error}</div>}
+              <div className="cs-field">
+                <label className="cs-field__label" htmlFor="login-totp">Authenticator Code</label>
+                <input
+                  id="login-totp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  className={`cs-input cs-mono ${fieldErrors.totp ? 'cs-input--error' : ''}`}
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="000000"
+                />
+                {fieldErrors.totp && <span className="cs-field__error">{fieldErrors.totp}</span>}
+              </div>
+              <div style={{ display: 'flex', gap: 'var(--cs-space-2)' }}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => { setMfaChallenge(null); setError(''); }}
+                  style={{ flex: 1 }}
+                >
+                  Back
+                </Button>
+                <Button type="submit" variant="primary" loading={loading} style={{ flex: 2 }}>
+                  {loading ? 'Verifying…' : 'Verify Code'}
+                </Button>
+              </div>
             </form>
           )}
-
-          {/* Footer links */}
-          <div style={{ marginTop: 24, textAlign: 'center', fontSize: 12.5, color: '#94a3b8' }}>
-            Need new operator clearance?{' '}
-            <Link to="/register" style={{ color: '#00d4ff', fontWeight: 700, textDecoration: 'none' }}>
-              Register Profile
+        </CardBody>
+        <CardFooter>
+          <span style={{ fontSize: '0.8125rem', color: 'var(--cs-text-secondary)' }}>
+            New operator?{' '}
+            <Link to="/register" style={{ color: 'var(--cs-accent-text)', textDecoration: 'none', fontWeight: 500 }}>
+              Create an account
             </Link>
-          </div>
-        </div>
-      </div>
-    </div>
+          </span>
+        </CardFooter>
+      </Card>
+    </AuthLayout>
   );
 }

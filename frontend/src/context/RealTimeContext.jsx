@@ -12,7 +12,7 @@ import { getSocketUrl, getApiBase } from '../api/config';
 const RealTimeContext = createContext(null);
 
 const SOCKET_URL = getSocketUrl();
-const MAX_FEED_EVENTS = 60; // Rolling window of last 60 attacks
+const MAX_FEED_EVENTS = 100; // Rolling window of last 100 attacks
 const MAX_TIMELINE_BUCKETS = 24;
 
 const INITIAL_SYSTEM_METRICS = null;
