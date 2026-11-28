@@ -5,20 +5,11 @@
  */
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { io } from 'socket.io-client';
+import axios from 'axios';
 import { useAuth } from './AuthContext';
+import { getSocketUrl, getApiBase } from '../api/config';
 
 const RealTimeContext = createContext(null);
-
-const getSocketUrl = () => {
-  if (import.meta.env.VITE_SOCKET_URL) return import.meta.env.VITE_SOCKET_URL;
-  if (import.meta.env.VITE_API_URL && import.meta.env.VITE_API_URL !== '/api') {
-    return import.meta.env.VITE_API_URL.replace(/\/api$/, '');
-  }
-  if (typeof window !== 'undefined' && window.location.origin) {
-    return window.location.origin;
-  }
-  return 'http://localhost:5000';
-};
 
 const SOCKET_URL = getSocketUrl();
 const MAX_FEED_EVENTS = 60; // Rolling window of last 60 attacks
@@ -127,11 +118,7 @@ export function RealTimeProvider({ children }) {
       socketRef.current.emit('attack:reset');
     }
     try {
-      const axios = (await import('axios')).default;
-      const apiUrl = (import.meta.env.VITE_API_URL && import.meta.env.VITE_API_URL !== '/api')
-        ? import.meta.env.VITE_API_URL
-        : 'http://localhost:5000/api';
-      await axios.post(`${apiUrl}/incidents/reset`, {}, {
+      await axios.post(`${getApiBase()}/incidents/reset`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       }).catch(() => {});
     } catch (_) {}
@@ -216,11 +203,7 @@ export function RealTimeProvider({ children }) {
           if (refreshToken && !socket._isRefreshingToken) {
             socket._isRefreshingToken = true;
             try {
-              const axios = (await import('axios')).default;
-              const apiUrl = (import.meta.env.VITE_API_URL && import.meta.env.VITE_API_URL !== '/api')
-                ? import.meta.env.VITE_API_URL
-                : 'http://localhost:5000/api';
-              const { data } = await axios.post(`${apiUrl}/auth/refresh`, { refreshToken });
+              const { data } = await axios.post(`${getApiBase()}/auth/refresh`, { refreshToken });
               if (data?.token) {
                 localStorage.setItem('cs_token', data.token);
                 if (data.refreshToken) {

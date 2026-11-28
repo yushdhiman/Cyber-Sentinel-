@@ -1,12 +1,8 @@
 import axios from 'axios';
-
-const getBaseUrl = () => {
-  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL;
-  return '/api';
-};
+import { getApiBase } from './config';
 
 const client = axios.create({
-  baseURL: getBaseUrl(),
+  baseURL: getApiBase(),
   timeout: 30000,
 });
 
@@ -61,7 +57,7 @@ client.interceptors.response.use(
           isRefreshing = true;
 
           try {
-            const { data } = await axios.post(`${getBaseUrl()}/auth/refresh`, { refreshToken });
+            const { data } = await axios.post(`${getApiBase()}/auth/refresh`, { refreshToken });
             if (data.token) {
               localStorage.setItem('cs_token', data.token);
               if (data.refreshToken) {
