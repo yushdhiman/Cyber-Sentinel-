@@ -1,26 +1,16 @@
 import axios from 'axios';
-import { getApiBase } from './config';
+
+const getBaseUrl = () => {
+  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL;
+  return '/api';
+};
 
 const client = axios.create({
-  baseURL: getApiBase(),
-  timeout: 65000,
+  baseURL: getBaseUrl(),
+  timeout: 30000,
 });
 
-// Track slow requests (e.g. Render free-tier cold start)
-let pendingCount = 0;
-let wakeTimer = null;
-
-function notifyWakeState(waking) {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('cs-server-waking', { detail: { waking } }));
-  }
-}
-
 client.interceptors.request.use((config) => {
-  pendingCount += 1;
-  if (pendingCount === 1 && !wakeTimer) {
-    wakeTimer = setTimeout(() => notifyWakeState(true), 2500);
-  }
   const token = localStorage.getItem('cs_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -42,24 +32,9 @@ const processQueue = (error, token = null) => {
   failedQueue = [];
 };
 
-const finishPending = () => {
-  pendingCount = Math.max(0, pendingCount - 1);
-  if (pendingCount === 0) {
-    if (wakeTimer) {
-      clearTimeout(wakeTimer);
-      wakeTimer = null;
-    }
-    notifyWakeState(false);
-  }
-};
-
 client.interceptors.response.use(
-  (res) => {
-    finishPending();
-    return res;
-  },
+  (res) => res,
   async (err) => {
-    finishPending();
     const originalRequest = err.config;
 
     if (err.response?.status === 401 && !originalRequest?._retry) {
@@ -86,7 +61,7 @@ client.interceptors.response.use(
           isRefreshing = true;
 
           try {
-            const { data } = await axios.post(`${getApiBase()}/auth/refresh`, { refreshToken });
+            const { data } = await axios.post(`${getBaseUrl()}/auth/refresh`, { refreshToken });
             if (data.token) {
               localStorage.setItem('cs_token', data.token);
               if (data.refreshToken) {

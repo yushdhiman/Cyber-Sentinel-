@@ -1,52 +1,89 @@
-/* Fonts loaded via <link> in index.html — Inter for UI, JetBrains Mono for code/IPs/hashes */
-@import './styles/tokens.css';
-@import './styles/ui.css';
-@import './styles/shell.css';
-@import './styles/auth.css';
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
 
-/* Legacy CSS variable aliases mapped to Calm Command Center tokens */
 :root,
-[data-theme='dark'],
+[data-theme='dark'] {
+  --bg: #030712;
+  --bg-elevated: rgba(9, 15, 29, 0.85);
+  --surface: rgba(13, 22, 41, 0.75);
+  --surface-2: rgba(22, 36, 66, 0.85);
+  --surface-glass: rgba(10, 18, 36, 0.65);
+  
+  --border: rgba(0, 212, 255, 0.14);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-active: #00d4ff;
+  --border-glow: rgba(0, 212, 255, 0.35);
+  
+  --text: #f3f7fd;
+  --text-dim: #94a8c6;
+  --text-faint: #4e6587;
+  
+  /* Modern Curated Cyberpunk Palette */
+  --accent-cyan: #00d4ff;
+  --accent-cyan-dim: rgba(0, 212, 255, 0.12);
+  --accent-cyan-glow: 0 0 16px rgba(0, 212, 255, 0.45);
+  
+  --accent-emerald: #00ff88;
+  --accent-green: #00ff88;
+  --accent-green-dim: rgba(0, 255, 136, 0.12);
+  --accent-green-glow: 0 0 16px rgba(0, 255, 136, 0.45);
+  
+  --accent-red: #ff3366;
+  --accent-red-dim: rgba(255, 51, 102, 0.12);
+  --accent-red-glow: 0 0 16px rgba(255, 51, 102, 0.45);
+  
+  --accent-orange: #ff9900;
+  --accent-orange-dim: rgba(255, 153, 0, 0.12);
+  
+  --accent-purple: #b366ff;
+  --accent-purple-dim: rgba(179, 102, 255, 0.12);
+  
+  --shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.65), 0 0 24px rgba(0, 212, 255, 0.15);
+  --shadow-neon: 0 0 20px rgba(0, 212, 255, 0.25);
+  
+  --sidebar-width: 260px;
+}
+
 [data-theme='light'] {
-  --bg: var(--cs-bg-canvas);
-  --bg-elevated: var(--cs-bg-elevated);
-  --surface: var(--cs-bg-surface);
-  --surface-2: var(--cs-bg-elevated);
-  --surface-glass: var(--cs-bg-surface);
+  --bg: #f4f7fc;
+  --bg-elevated: rgba(255, 255, 255, 0.9);
+  --surface: rgba(238, 243, 253, 0.85);
+  --surface-2: rgba(224, 233, 250, 0.9);
+  --surface-glass: rgba(255, 255, 255, 0.7);
 
-  --border: var(--cs-border-default);
-  --border-subtle: var(--cs-border-subtle);
-  --border-active: var(--cs-accent);
-  --border-glow: var(--cs-border-accent);
+  --border: rgba(79, 70, 229, 0.16);
+  --border-subtle: rgba(0, 0, 0, 0.06);
+  --border-active: #4f46e5;
+  --border-glow: rgba(79, 70, 229, 0.35);
 
-  --text: var(--cs-text-primary);
-  --text-dim: var(--cs-text-secondary);
-  --text-faint: var(--cs-text-muted);
+  --text: #0b132b;
+  --text-dim: #3a4b73;
+  --text-faint: #7889ad;
 
-  --accent-cyan: var(--cs-accent);
-  --accent-cyan-dim: var(--cs-accent-muted);
-  --accent-cyan-glow: none;
+  --accent-cyan: #4f46e5;
+  --accent-cyan-dim: rgba(79, 70, 229, 0.10);
+  --accent-cyan-glow: 0 0 16px rgba(79, 70, 229, 0.35);
 
-  --accent-emerald: var(--cs-sev-healthy);
-  --accent-green: var(--cs-sev-healthy);
-  --accent-green-dim: var(--cs-sev-healthy-bg);
-  --accent-green-glow: none;
+  --accent-emerald: #10b981;
+  --accent-green: #10b981;
+  --accent-green-dim: rgba(16, 185, 129, 0.10);
+  --accent-green-glow: 0 0 16px rgba(16, 185, 129, 0.35);
 
-  --accent-red: var(--cs-sev-critical);
-  --accent-red-dim: var(--cs-sev-critical-bg);
-  --accent-red-glow: none;
+  --accent-red: #ef4444;
+  --accent-red-dim: rgba(239, 68, 68, 0.10);
+  --accent-red-glow: 0 0 16px rgba(239, 68, 68, 0.35);
 
-  --accent-orange: var(--cs-sev-high);
-  --accent-orange-dim: var(--cs-sev-high-bg);
+  --accent-orange: #f59e0b;
+  --accent-orange-dim: rgba(245, 158, 11, 0.10);
 
-  --accent-purple: var(--cs-accent);
-  --accent-purple-dim: var(--cs-accent-muted);
+  --accent-purple: #8b5cf6;
+  --accent-purple-dim: rgba(139, 92, 246, 0.10);
 
-  --shadow: var(--cs-shadow-sm);
-  --shadow-lg: var(--cs-shadow-md);
-  --shadow-neon: none;
+  --shadow: 0 8px 28px rgba(30, 41, 59, 0.08);
+  --shadow-lg: 0 16px 40px rgba(30, 41, 59, 0.12), 0 0 20px rgba(79, 70, 229, 0.12);
+  --shadow-neon: 0 0 20px rgba(79, 70, 229, 0.18);
 
-  --sidebar-width: var(--cs-sidebar-width);
+  --sidebar-width: 260px;
 }
 
 * {
@@ -55,20 +92,21 @@
   padding: 0;
 }
 
-/* Calm Scrollbars */
+/* Custom Cyberpunk Sleek Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--cs-bg-canvas);
+  background: var(--bg);
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--cs-border-default);
-  border-radius: var(--cs-radius-sm);
+  background: rgba(0, 212, 255, 0.25);
+  border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--cs-border-strong);
+  background: var(--accent-cyan);
+  box-shadow: 0 0 8px var(--accent-cyan);
 }
 
 html, body, #root {
@@ -76,9 +114,19 @@ html, body, #root {
 }
 
 body {
-  background-color: var(--cs-bg-canvas);
-  color: var(--cs-text-primary);
-  font-family: var(--cs-font-sans);
+  background-color: #060913;
+  background-image: 
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(0, 212, 255, 0.12) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 85% 15%, rgba(139, 92, 246, 0.08) 0%, transparent 50%),
+    radial-gradient(ellipse 60% 50% at 15% 85%, rgba(0, 255, 136, 0.04) 0%, transparent 50%),
+    linear-gradient(180deg, rgba(6, 9, 19, 0.88) 0%, rgba(3, 7, 18, 0.96) 100%),
+    url('/cyber_soc_bg.jpg');
+  background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, cover;
+  background-position: center center;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  color: var(--text);
+  font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
   overflow-x: hidden;
@@ -86,14 +134,24 @@ body {
 
 [data-theme='light'] body,
 [data-theme='light'] #root {
-  background-color: var(--cs-bg-canvas);
+  background-color: var(--bg);
+  background-image: 
+    radial-gradient(circle at 15% 15%, rgba(79, 70, 229, 0.05) 0%, transparent 40%),
+    linear-gradient(180deg, rgba(244, 247, 252, 0.92) 0%, rgba(244, 247, 252, 0.97) 100%),
+    linear-gradient(rgba(79, 70, 229, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(79, 70, 229, 0.035) 1px, transparent 1px),
+    url('/cyber_soc_bg.jpg');
+  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px, cover;
+  background-position: center center;
+  background-attachment: fixed;
+  background-repeat: no-repeat, no-repeat, repeat, repeat, no-repeat;
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--cs-font-sans);
+  font-family: 'Outfit', 'Space Grotesk', sans-serif;
   font-weight: 700;
   margin: 0 0 8px;
-  color: var(--cs-text-primary);
+  color: var(--text);
   letter-spacing: -0.01em;
 }
 

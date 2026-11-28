@@ -119,9 +119,6 @@ function loadState() {
 let persistTimeout = null;
 
 function persistState(immediate = false) {
-  if (process.env.NODE_ENV === 'production' && process.env.DATABASE_URL) {
-    return;
-  }
   if (immediate) {
     if (persistTimeout) {
       clearTimeout(persistTimeout);

@@ -33,25 +33,17 @@ const config = require('./config');
 
 const app = express();
 
-const normalizeOrigin = (val) => (typeof val === 'string' ? val.trim().replace(/\/+$/, '') : '');
-
 const isAllowedOrigin = (origin) => {
   if (!origin) return true; // Allow non-browser agents, CLI tools, server-to-server
-  const cleanOrigin = normalizeOrigin(origin);
-  const allowedList = (config.server.corsOrigins || []).map(normalizeOrigin).filter(Boolean);
-  if (config.server.frontendUrl) {
-    allowedList.push(normalizeOrigin(config.server.frontendUrl));
-  }
-
-  if (allowedList.includes(cleanOrigin) || (!config.server.isProduction && allowedList.includes('*'))) {
+  if (config.server.corsOrigins.includes(origin) || config.server.corsOrigins.includes('*')) return true;
+  // Permit live cloud deployment domains (Render, Vercel) and local development
+  if (
+    origin.endsWith('.onrender.com') ||
+    origin.endsWith('.vercel.app') ||
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+  ) {
     return true;
   }
-
-  // Local development origins permitted only outside production
-  if (!config.server.isProduction && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(cleanOrigin)) {
-    return true;
-  }
-
   return false;
 };
 
