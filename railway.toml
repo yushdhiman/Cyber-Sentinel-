@@ -3,7 +3,7 @@ builder = "NIXPACKS"
 buildCommand = "npm --prefix backend install"
 
 [deploy]
-startCommand = "npm --prefix backend start"
+startCommand = "npm --prefix backend run db:migrate && npm --prefix backend start"
 healthcheckPath = "/health"
 healthcheckTimeout = 60
 restartPolicyType = "ON_FAILURE"
