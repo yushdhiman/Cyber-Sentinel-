@@ -11,14 +11,15 @@
 
 'use strict';
 
-let preferredModel = 'gemini-3-flash-preview';
+let preferredModel = 'gemini-flash-lite-latest';
 let lastAuthFailureTime = 0;
 
 const GEMINI_CANDIDATE_MODELS = [
-  process.env.GEMINI_MODEL,
-  'gemini-3-flash-preview',
-  'gemini-3.5-flash',
+  'gemini-flash-lite-latest',
+  'gemini-3.5-flash-lite',
   'gemini-3.8-flash',
+  'gemini-flash-latest',
+  process.env.GEMINI_MODEL,
 ].filter(Boolean);
 
 function getCandidateModels() {
@@ -47,7 +48,7 @@ async function executeGeminiContents(contents, options = {}) {
   }
 
   const models = getCandidateModels();
-  const timeoutMs = options.timeoutMs || 4000;
+  const timeoutMs = options.timeoutMs || 20000;
   const temperature = options.temperature ?? 0.25;
   const maxOutputTokens = options.maxOutputTokens || 4000;
   const stopSequences = options.stopSequences || [];

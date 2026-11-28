@@ -176,7 +176,7 @@ function parseAgentResponse(text) {
 const { executeGeminiContents } = require('../services/ai/geminiClient');
 
 async function executeGeminiRequest(apiKey, contents, stopSequences = ['Observation:']) {
-  return executeGeminiContents(contents, { apiKey, stopSequences, timeoutMs: 5000 });
+  return executeGeminiContents(contents, { apiKey, stopSequences, timeoutMs: 20000 });
 }
 
 // ── Agentic ReAct Loop (Gemini) ───────────────────────────────────────────────
