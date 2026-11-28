@@ -5,6 +5,7 @@ import { RealTimeProvider } from './context/RealTimeContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
+import { ToastProvider } from './components/ui';
 
 // ── Route-level code splitting ────────────────────────────────────────────────
 // Auth pages (small — load immediately)
@@ -24,6 +25,7 @@ const SecurityTools   = lazy(() => import('./pages/SecurityTools'));
 const ProtectionCenter = lazy(() => import('./pages/ProtectionCenter'));
 const Sandbox         = lazy(() => import('./pages/Sandbox'));
 const Profile         = lazy(() => import('./pages/Profile'));
+const DesignSystem    = import.meta.env.DEV ? lazy(() => import('./pages/DesignSystem')) : null;
 
 // ── Loading fallback ──────────────────────────────────────────────────────────
 function PageLoader() {
@@ -63,6 +65,9 @@ function AppShell() {
         <Route path="/register"        element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password"  element={<ResetPassword />} />
+        {import.meta.env.DEV && DesignSystem && (
+          <Route path="/design-system" element={<DesignSystem />} />
+        )}
         <Route
           path="/*"
           element={
@@ -93,11 +98,13 @@ function AppShell() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <AuthProvider>
-        <RealTimeProvider>
-          <AppShell />
-        </RealTimeProvider>
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <RealTimeProvider>
+            <AppShell />
+          </RealTimeProvider>
+        </AuthProvider>
+      </ToastProvider>
     </ErrorBoundary>
   );
 }
