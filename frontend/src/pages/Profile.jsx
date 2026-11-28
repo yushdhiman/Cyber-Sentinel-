@@ -194,6 +194,13 @@ export default function Profile() {
   const fileInputRef = useRef(null);
 
   const fullPhone = phoneNumber.trim() ? `${country.dial}${phoneNumber.trim()}` : '';
+  const [osSkin, setOsSkin] = useState(() => localStorage.getItem('cs_os_skin') || 'none');
+
+  const handleOsSkinChange = (nextSkin) => {
+    setOsSkin(nextSkin);
+    localStorage.setItem('cs_os_skin', nextSkin);
+    window.dispatchEvent(new Event('cs-os-skin-changed'));
+  };
 
   // Compress image before saving
   const compressAndSetImage = (file) => {
@@ -817,6 +824,32 @@ export default function Profile() {
                 />
                 <span style={{ fontSize: '9px', color: 'var(--text-faint)', textTransform: 'none', marginTop: '4px' }}>
                   * Required only when modifying your access passcode.
+                </span>
+              </label>
+            </div>
+
+            <div className="form-section-title">⬡ Optional Interface Skin</div>
+            <div style={{ marginBottom: '24px' }}>
+              <label className="profile-input-label" style={{ maxWidth: '350px' }}>
+                Workspace OS Overlay (Off by default)
+                <select
+                  value={osSkin}
+                  onChange={(e) => handleOsSkinChange(e.target.value)}
+                  style={{
+                    background: 'var(--cs-bg-elevated)',
+                    border: '1px solid var(--cs-border-default)',
+                    borderRadius: 'var(--cs-radius-md)',
+                    padding: '10px 12px',
+                    color: 'var(--cs-text-primary)',
+                    fontSize: '0.875rem',
+                    marginTop: '6px',
+                  }}
+                >
+                  <option value="none">Standard Web Console (Default)</option>
+                  <option value="macos">macOS Dock &amp; Menu Bar Overlay</option>
+                </select>
+                <span style={{ fontSize: '11px', color: 'var(--cs-text-muted)', textTransform: 'none', marginTop: '4px' }}>
+                  Optional desktop-style dock overlay; disabled by default for a clean SOC console.
                 </span>
               </label>
             </div>

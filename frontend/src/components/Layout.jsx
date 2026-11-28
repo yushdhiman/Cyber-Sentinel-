@@ -1,104 +1,98 @@
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useRealTime } from '../context/RealTimeContext';
-import { useState, useEffect, useRef } from 'react';
-
-// Common Components
+import { hasPermission, normalizeRole } from '../utils/permissions';
+import { Badge, Button, Modal, SeverityPill } from './ui';
 import AIBubble from './AIBubble';
-import MacHelpTour from './MacHelpTour';
+
+// Optional legacy OS skin components — off by default, loaded only if enabled in Profile
+const MacDock = lazy(() => import('./MacDock'));
+const MacMenuBar = lazy(() => import('./MacMenuBar'));
 
 const NAV_GROUPS = [
   {
-    title: 'OPERATIONS & SOC',
+    title: 'Monitor',
     items: [
       {
         to: '/',
         label: 'Dashboard',
+        permission: 'telemetry:read',
         icon: (
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
-            <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
-            <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
-            <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="3" width="7" height="9" rx="1.5" />
+            <rect x="14" y="3" width="7" height="5" rx="1.5" />
+            <rect x="14" y="12" width="7" height="9" rx="1.5" />
+            <rect x="3" y="16" width="7" height="5" rx="1.5" />
           </svg>
         ),
       },
       {
-        to: '/incidents',
-        label: 'Incidents & SOC',
-        badge: 'SOC',
-        badgeColor: '#ff375f',
+        to: '/threat-intel',
+        label: 'Threat Radar & IOCs',
+        permission: 'threats:read',
         icon: (
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-          </svg>
-        ),
-      },
-      {
-        to: '/assistant',
-        label: 'AI Copilot Agent',
-        badge: 'AI',
-        badgeColor: '#bf5af2',
-        icon: (
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-            <line x1="12" y1="22.08" x2="12" y2="12"></line>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="4" />
+            <line x1="12" y1="3" x2="12" y2="8" />
           </svg>
         ),
       },
     ],
   },
   {
-    title: 'THREAT INTELLIGENCE',
+    title: 'Investigate',
     items: [
       {
-        to: '/threat-intel',
-        label: 'Threat Radar & IOCs',
+        to: '/incidents',
+        label: 'Incidents & SOC',
+        badge: 'SOC',
+        permission: 'incidents:read',
         icon: (
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
-            <line x1="4" y1="22" x2="4" y2="15"></line>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
           </svg>
         ),
       },
       {
         to: '/log-analyzer',
         label: 'SIEM Log Analyzer',
+        permission: 'telemetry:read',
         icon: (
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="8" y1="6" x2="21" y2="6"></line>
-            <line x1="8" y1="12" x2="21" y2="12"></line>
-            <line x1="8" y1="18" x2="21" y2="18"></line>
-            <line x1="3" y1="6" x2="3.01" y2="6"></line>
-            <line x1="3" y1="12" x2="3.01" y2="12"></line>
-            <line x1="3" y1="18" x2="3.01" y2="18"></line>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="8" y1="6" x2="21" y2="6" />
+            <line x1="8" y1="12" x2="21" y2="12" />
+            <line x1="8" y1="18" x2="21" y2="18" />
+            <line x1="3" y1="6" x2="3.01" y2="6" />
+            <line x1="3" y1="12" x2="3.01" y2="12" />
+            <line x1="3" y1="18" x2="3.01" y2="18" />
           </svg>
         ),
       },
       {
         to: '/vuln-scanner',
         label: 'Vulnerability Scanner',
+        permission: 'detections:write',
         icon: (
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-            <line x1="12" y1="9" x2="12" y2="13"></line>
-            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
           </svg>
         ),
       },
     ],
   },
   {
-    title: 'COUNTERMEASURES & LABS',
+    title: 'Defend',
     items: [
       {
         to: '/protection-center',
         label: 'Protection Center',
-        badge: 'SHIELD',
-        badgeColor: '#00ff88',
+        permission: ['response:execute', 'response:approve', 'devices:isolate', 'system:write'],
         icon: (
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
           </svg>
         ),
@@ -106,17 +100,19 @@ const NAV_GROUPS = [
       {
         to: '/sandbox',
         label: 'Malware Sandbox',
+        permission: 'malware:analyze',
         icon: (
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
           </svg>
         ),
       },
       {
         to: '/security-tools',
         label: 'Security & Crypto Suite',
+        permission: ['rules:read', 'malware:read', 'response:execute'],
         icon: (
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
           </svg>
         ),
@@ -124,15 +120,18 @@ const NAV_GROUPS = [
     ],
   },
   {
-    title: 'ADMINISTRATION',
+    title: 'Assistant',
     items: [
       {
-        to: '/profile',
-        label: 'Operator Clearance',
+        to: '/assistant',
+        label: 'AI Copilot Agent',
+        badge: 'AI',
+        permission: 'ai:chat',
         icon: (
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-            <circle cx="12" cy="7" r="4"></circle>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+            <line x1="12" y1="22.08" x2="12" y2="12" />
           </svg>
         ),
       },
@@ -142,438 +141,449 @@ const NAV_GROUPS = [
 
 export default function Layout({ children, theme, onToggleTheme }) {
   const { user, logout } = useAuth();
-  const { connected, latencyMs, systemMetrics } = useRealTime();
+  const { connected, connectionState, latencyMs, attackFeed = [] } = useRealTime();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 900 : true));
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [showCmdPalette, setShowCmdPalette] = useState(false);
-  const [cmdSearch, setCmdSearch] = useState('');
-  const [showTour, setShowTour] = useState(false);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('cs_sidebar_collapsed') === 'true');
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState('');
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [osSkin, setOsSkin] = useState(() => localStorage.getItem('cs_os_skin') || 'none');
 
-  const profileMenuRef = useRef(null);
+  const notifRef = useRef(null);
+  const userMenuRef = useRef(null);
+  const cmdInputRef = useRef(null);
 
-  // Close profile dropdown on outside click
+  // Sync optional OS skin preference set in Profile
   useEffect(() => {
-    function handleClickOutside(e) {
-      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
-        setProfileMenuOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    const syncSkin = () => setOsSkin(localStorage.getItem('cs_os_skin') || 'none');
+    window.addEventListener('cs-os-skin-changed', syncSkin);
+    window.addEventListener('storage', syncSkin);
+    return () => {
+      window.removeEventListener('cs-os-skin-changed', syncSkin);
+      window.removeEventListener('storage', syncSkin);
+    };
   }, []);
+
+  // Filter navigation groups by user's RBAC permissions
+  const visibleGroups = useMemo(() => {
+    return NAV_GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => hasPermission(user, item.permission)),
+    })).filter((group) => group.items.length > 0);
+  }, [user]);
+
+  const flatNavItems = useMemo(() => {
+    const items = visibleGroups.flatMap((g) => g.items.map((item) => ({ ...item, group: g.title })));
+    items.push({ to: '/profile', label: 'Operator Profile', group: 'Account' });
+    return items;
+  }, [visibleGroups]);
+
+  const currentNav = useMemo(() => {
+    return flatNavItems.find((item) => item.to === location.pathname) || { label: 'Overview', group: 'Console' };
+  }, [flatNavItems, location.pathname]);
 
   // Close mobile drawer on route change
   useEffect(() => {
-    setMobileMenuOpen(false);
+    setMobileOpen(false);
+    setNotifOpen(false);
+    setUserMenuOpen(false);
   }, [location.pathname]);
 
-  // Global Keyboard shortcuts (Cmd+K / Ctrl+K, Escape)
+  // Close popovers on outside click
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      const isCmdOrCtrl = e.metaKey || e.ctrlKey;
-      if (isCmdOrCtrl && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setShowCmdPalette((prev) => !prev);
-      } else if (isCmdOrCtrl && e.key === '?') {
-        e.preventDefault();
-        setShowTour(true);
-      } else if (e.key === 'Escape') {
-        setShowCmdPalette(false);
-        setProfileMenuOpen(false);
-      }
+    const onDocClick = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) setNotifOpen(false);
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) setUserMenuOpen(false);
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
-  const COMMAND_ITEMS = [
-    { label: 'Operational Threat Radar & Dashboard', category: 'NAVIGATION', action: () => navigate('/') },
-    { label: 'Incidents & NIST Containment Workflow', category: 'NAVIGATION', action: () => navigate('/incidents') },
-    { label: 'MITRE ATT&CK & CISA KEV Threat Intel', category: 'NAVIGATION', action: () => navigate('/threat-intel') },
-    { label: 'Heuristic SIEM Log Analyzer', category: 'NAVIGATION', action: () => navigate('/log-analyzer') },
-    { label: 'OWASP Vulnerability Scanner', category: 'NAVIGATION', action: () => navigate('/vuln-scanner') },
-    { label: 'Gemini AI Security Copilot Assistant', category: 'NAVIGATION', action: () => navigate('/assistant') },
-    { label: 'Interactive Malware Analysis Sandbox', category: 'NAVIGATION', action: () => navigate('/sandbox') },
-    { label: 'Active Defense & Firewall Protection Center', category: 'NAVIGATION', action: () => navigate('/protection-center') },
-    { label: 'Cryptographic & Cyber Security Tools', category: 'NAVIGATION', action: () => navigate('/security-tools') },
-    { label: 'Operator Clearance Profile & 2FA', category: 'NAVIGATION', action: () => navigate('/profile') },
-    { label: 'Start 60-Second Guided Mission Tour', category: 'HELP', action: () => setShowTour(true) },
-    { label: 'Toggle Dark / Light Appearance', category: 'SETTINGS', action: () => onToggleTheme() },
-  ];
+  // Ctrl/Cmd+K Command Palette & Escape shortcut
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setCmdOpen(false);
+        setMobileOpen(false);
+        setNotifOpen(false);
+        setUserMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
-  const filteredCommands = COMMAND_ITEMS.filter(
-    (c) =>
-      c.label.toLowerCase().includes(cmdSearch.toLowerCase()) ||
-      c.category.toLowerCase().includes(cmdSearch.toLowerCase())
-  );
+  useEffect(() => {
+    if (cmdOpen) {
+      setCmdQuery('');
+      setTimeout(() => cmdInputRef.current?.focus(), 40);
+    }
+  }, [cmdOpen]);
+
+  const toggleCollapse = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem('cs_sidebar_collapsed', String(next));
+      return next;
+    });
+  };
+
+  const filteredCommands = useMemo(() => {
+    const q = cmdQuery.trim().toLowerCase();
+    const navCmds = flatNavItems.map((item) => ({
+      id: item.to,
+      label: item.label,
+      category: item.group,
+      action: () => navigate(item.to),
+    }));
+    const utilCmds = [
+      {
+        id: 'toggle-theme',
+        label: `Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Theme`,
+        category: 'Preferences',
+        action: onToggleTheme,
+      },
+    ];
+    const all = [...navCmds, ...utilCmds];
+    if (!q) return all;
+    return all.filter(
+      (c) => c.label.toLowerCase().includes(q) || c.category.toLowerCase().includes(q)
+    );
+  }, [cmdQuery, flatNavItems, navigate, theme, onToggleTheme]);
+
+  const recentAlerts = useMemo(() => attackFeed.slice(0, 6), [attackFeed]);
+  const roleLabel = normalizeRole(user?.role);
+
+  const wsBadgeVariant = connected
+    ? 'success'
+    : connectionState === 'reconnecting' || connectionState === 'connecting'
+    ? 'warning'
+    : 'danger';
+
+  const wsBadgeText = connected
+    ? `Live${latencyMs ? ` · ${latencyMs}ms` : ''}`
+    : connectionState === 'reconnecting'
+    ? 'Reconnecting'
+    : connectionState === 'connecting'
+    ? 'Connecting'
+    : 'Offline';
 
   return (
-    <div className="web-app-root">
-      {/* ── 1. TOP GLOBAL NAVBAR ───────────────────────────────────────── */}
-      <header className="web-navbar">
-        {/* Left Section: Brand & Sidebar Toggle */}
-        <div className="web-navbar-left">
-          <button
-            className="web-sidebar-toggle-btn"
-            onClick={() => {
-              if (window.innerWidth < 900) {
-                setMobileMenuOpen(!mobileMenuOpen);
-              } else {
-                setSidebarOpen(!sidebarOpen);
-              }
-            }}
-            title="Toggle Sidebar"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="3" y1="12" x2="21" y2="12"></line>
-              <line x1="3" y1="6" x2="21" y2="6"></line>
-              <line x1="3" y1="18" x2="21" y2="18"></line>
-            </svg>
-          </button>
+    <div className="cs-shell">
+      {/* Mobile backdrop */}
+      <div
+        className={`cs-sidebar-backdrop ${mobileOpen ? 'cs-sidebar-backdrop--open' : ''}`}
+        onClick={() => setMobileOpen(false)}
+        aria-hidden="true"
+      />
 
-          <div className="web-brand-link" onClick={() => navigate('/')}>
-            <div className="web-brand-logo-wrap">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00d4ff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      {/* Sidebar */}
+      <aside
+        className={`cs-sidebar ${collapsed ? 'cs-sidebar--collapsed' : ''} ${
+          mobileOpen ? 'cs-sidebar--mobile-open' : ''
+        }`}
+        aria-label="Primary navigation"
+      >
+        <div className="cs-sidebar__brand">
+          <NavLink to="/" className="cs-sidebar__logo">
+            <span className="cs-sidebar__logo-mark" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
               </svg>
-            </div>
-            <div>
-              <span className="web-brand-title">CYBER SENTINEL</span>
-            </div>
-            <span className="web-badge-soc">SOC v2.4</span>
-          </div>
-        </div>
-
-        {/* Center Section: Quick Search & Live Status */}
-        <div className="web-navbar-center">
-          <button className="web-search-trigger" onClick={() => setShowCmdPalette(true)} title="Quick Jump (Ctrl+K)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <span>Search modules, alerts, or telemetry...</span>
-            <span className="web-kbd">Ctrl+K</span>
-          </button>
-
-          <div className="web-live-status-pill">
-            <span className="web-live-dot" />
-            <span>24/7 DEFENSE ACTIVE</span>
-          </div>
-        </div>
-
-        {/* Right Section: Tour, Theme, Profile */}
-        <div className="web-navbar-right">
-          <button className="web-nav-btn" onClick={() => setShowTour(true)} title="Interactive Platform Tour">
-            <span style={{ color: '#00d4ff', fontWeight: 800 }}>?</span>
-            <span>Guide</span>
-          </button>
-
-          <button className="web-nav-btn" onClick={onToggleTheme} title="Toggle Theme">
-            {theme === 'dark' ? '☀️' : '🌙'}
-          </button>
-
-          {/* Connection Latency Indicator */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5,
-              fontSize: 11,
-              fontWeight: 700,
-              padding: '4px 8px',
-              borderRadius: 6,
-              background: connected ? 'rgba(0,255,136,0.1)' : 'rgba(255,51,102,0.1)',
-              color: connected ? '#00ff88' : '#ff3366',
-              border: `1px solid ${connected ? 'rgba(0,255,136,0.25)' : 'rgba(255,51,102,0.25)'}`,
-            }}
-            title={connected ? `WebSocket Connected (Latency: ${latencyMs || 12}ms)` : 'Connecting to API Gateway...'}
+            </span>
+            <span className="cs-sidebar__logo-text">Cyber Sentinel</span>
+          </NavLink>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="cs-desktop-only"
+            onClick={toggleCollapse}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            <span>●</span>
-            <span>{connected ? `${latencyMs || 12}ms` : 'Offline'}</span>
-          </div>
-
-          {/* User Profile Pill & Dropdown */}
-          <div ref={profileMenuRef} style={{ position: 'relative' }}>
-            <div
-              className="web-profile-pill"
-              onClick={() => setProfileMenuOpen(!profileMenuOpen)}
-              title="Operator Clearance Menu"
-            >
-              <div className="web-avatar-circle">
-                {user?.profilePic ? (
-                  <img src={user.profilePic} alt={user?.name || 'Operator'} />
-                ) : (
-                  <span>{user?.name?.[0]?.toUpperCase() || 'A'}</span>
-                )}
-              </div>
-              <span className="web-profile-name">{user?.name || 'Lead Admin'}</span>
-              <span className="web-profile-role">{user?.role || 'ADMIN'}</span>
-              <span style={{ fontSize: 9, color: 'var(--web-text-dim)', marginLeft: 2 }}>▼</span>
-            </div>
-
-            {profileMenuOpen && (
-              <div className="web-profile-menu">
-                <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--web-border)', marginBottom: 4 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--web-text-main)' }}>{user?.name || 'Lead Admin'}</div>
-                  <div style={{ fontSize: 11, color: 'var(--web-text-dim)' }}>{user?.email || 'admin@sentinel.local'}</div>
-                </div>
-
-                <button
-                  className="web-profile-menu-item"
-                  onClick={() => {
-                    setProfileMenuOpen(false);
-                    navigate('/profile');
-                  }}
-                >
-                  <span>👤</span>
-                  <span>Operator Profile & 2FA</span>
-                </button>
-
-                <button
-                  className="web-profile-menu-item"
-                  onClick={() => {
-                    setProfileMenuOpen(false);
-                    navigate('/protection-center');
-                  }}
-                >
-                  <span>🛡️</span>
-                  <span>Active Defense Engine</span>
-                </button>
-
-                <div style={{ height: 1, background: 'var(--web-border)', margin: '4px 0' }} />
-
-                <button
-                  className="web-profile-menu-item logout"
-                  onClick={() => {
-                    setProfileMenuOpen(false);
-                    logout();
-                    navigate('/login');
-                  }}
-                >
-                  <span>🚪</span>
-                  <span>Sign Out of Console</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* ── 2. WORKSPACE BODY (SIDEBAR + VIEWPORT) ──────────────────────── */}
-      <div className="web-workspace-body">
-        {/* Left Sidebar */}
-        <aside className={`web-sidebar ${sidebarOpen ? '' : 'web-sidebar-collapsed'} ${mobileMenuOpen ? 'mobile-open' : ''}`}>
-          <nav className="web-sidebar-nav">
-            {NAV_GROUPS.map((group, gIdx) => (
-              <div key={gIdx} className="web-nav-group">
-                <div className="web-nav-group-title">{group.title}</div>
-                <div className="web-nav-items">
-                  {group.items.map((item) => (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={item.to === '/'}
-                      className={({ isActive }) => `web-nav-item ${isActive ? 'active' : ''}`}
-                    >
-                      <span className="web-nav-icon">{item.icon}</span>
-                      <span className="web-nav-label">{item.label}</span>
-                      {item.badge && (
-                        <span
-                          className="web-nav-badge"
-                          style={{
-                            background: `${item.badgeColor || '#00d4ff'}20`,
-                            color: item.badgeColor || '#00d4ff',
-                            borderColor: `${item.badgeColor || '#00d4ff'}44`,
-                          }}
-                        >
-                          {item.badge}
-                        </span>
-                      )}
-                    </NavLink>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </nav>
-
-          {/* Bottom Telemetry Health Widget */}
-          <div className="web-sidebar-widget">
-            <div className="web-widget-row">
-              <span style={{ fontWeight: 800, color: 'var(--web-text-dim)', letterSpacing: '0.08em' }}>TELEMETRY SENSOR</span>
-              <span style={{ color: '#00ff88', fontWeight: 800 }}>LIVE</span>
-            </div>
-            <div className="web-widget-row">
-              <span style={{ color: 'var(--web-text-muted)' }}>CPU Pressure</span>
-              <span style={{ fontWeight: 700, fontFamily: 'monospace' }}>{systemMetrics?.cpuUsage || 28}%</span>
-            </div>
-            <div className="web-progress-bar-bg">
-              <div
-                className="web-progress-bar-fill"
-                style={{ width: `${Math.min(100, Math.max(10, systemMetrics?.cpuUsage || 28))}%` }}
-              />
-            </div>
-            <div className="web-widget-row" style={{ marginTop: 8 }}>
-              <span style={{ color: 'var(--web-text-dim)' }}>Host Machine</span>
-              <span style={{ color: 'var(--web-accent-cyan)', fontWeight: 700 }}>
-                {systemMetrics?.hostname || 'LOCAL-NODE'}
-              </span>
-            </div>
-          </div>
-        </aside>
-
-        {/* Mobile Backdrop Overlay */}
-        {mobileMenuOpen && (
-          <div
-            onClick={() => setMobileMenuOpen(false)}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              background: 'rgba(0,0,0,0.6)',
-              zIndex: 45,
-            }}
-          />
-        )}
-
-        {/* Main Content Viewport */}
-        <main className="web-content-viewport">
-          {children}
-        </main>
-      </div>
-
-      {/* ── 3. FLOATING AI ASSISTANT (AIBUBBLE) ─────────────────────────── */}
-      <AIBubble />
-
-      {/* ── 4. COMMAND PALETTE MODAL (Ctrl+K / Cmd+K) ───────────────────── */}
-      {showCmdPalette && (
-        <div
-          onClick={() => setShowCmdPalette(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.7)',
-            backdropFilter: 'blur(8px)',
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'center',
-            paddingTop: '12vh',
-            zIndex: 9999,
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: '100%',
-              maxWidth: 580,
-              background: 'rgba(15, 23, 42, 0.96)',
-              border: '1px solid rgba(0, 212, 255, 0.35)',
-              borderRadius: 16,
-              boxShadow: '0 24px 60px rgba(0,0,0,0.8), 0 0 30px rgba(0, 212, 255, 0.15)',
-              overflow: 'hidden',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
+            {collapsed ? '»' : '«'}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="cs-mobile-only"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close navigation"
           >
-            {/* Search Input Bar */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                padding: '16px 20px',
-                borderBottom: '1px solid rgba(255,255,255,0.08)',
-                background: 'rgba(255,255,255,0.02)',
-              }}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00d4ff" strokeWidth="2.5">
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-              <input
-                autoFocus
-                type="text"
-                value={cmdSearch}
-                onChange={(e) => setCmdSearch(e.target.value)}
-                placeholder="Type a command, module, or jump to a page..."
-                style={{
-                  flex: 1,
-                  background: 'transparent',
-                  border: 'none',
-                  outline: 'none',
-                  color: '#fff',
-                  fontSize: 15,
-                  fontFamily: 'inherit',
-                }}
-              />
-              <span
-                onClick={() => setShowCmdPalette(false)}
-                style={{
-                  padding: '2px 8px',
-                  borderRadius: 4,
-                  background: 'rgba(255,255,255,0.08)',
-                  color: '#94a3b8',
-                  fontSize: 11,
-                  cursor: 'pointer',
-                }}
-              >
-                ESC
-              </span>
-            </div>
+            ✕
+          </Button>
+        </div>
 
-            {/* Filtered Commands List */}
-            <div style={{ maxHeight: 340, overflowY: 'auto', padding: 8 }}>
-              {filteredCommands.length > 0 ? (
-                filteredCommands.map((cmd, idx) => (
-                  <div
-                    key={idx}
-                    onClick={() => {
-                      cmd.action();
-                      setShowCmdPalette(false);
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '10px 14px',
-                      borderRadius: 8,
-                      cursor: 'pointer',
-                      fontSize: 13,
-                      color: '#f1f5f9',
-                      transition: 'background 0.15s',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(0, 212, 255, 0.12)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+        <nav className="cs-sidebar__nav">
+          {visibleGroups.map((group) => (
+            <div key={group.title}>
+              <div className="cs-sidebar__group-title">{group.title}</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                {group.items.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.to === '/'}
+                    className={({ isActive }) =>
+                      `cs-nav-item ${isActive ? 'cs-nav-item--active' : ''}`
+                    }
+                    title={collapsed ? item.label : undefined}
                   >
-                    <span>{cmd.label}</span>
-                    <span
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        padding: '2px 6px',
-                        borderRadius: 4,
-                        background: 'rgba(255,255,255,0.06)',
-                        color: '#94a3b8',
-                      }}
-                    >
-                      {cmd.category}
-                    </span>
+                    <span className="cs-nav-item__icon">{item.icon}</span>
+                    <span className="cs-nav-item__label">{item.label}</span>
+                    {item.badge && (
+                      <Badge variant="accent" className="cs-nav-item__badge">
+                        {item.badge}
+                      </Badge>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        <div className="cs-sidebar__footer">
+          <NavLink
+            to="/profile"
+            className={({ isActive }) =>
+              `cs-nav-item ${isActive ? 'cs-nav-item--active' : ''}`
+            }
+            title={collapsed ? 'Operator Profile' : undefined}
+          >
+            <span className="cs-nav-item__icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+            </span>
+            <span className="cs-nav-item__label">Operator Profile</span>
+          </NavLink>
+        </div>
+      </aside>
+
+      {/* Main Content Column */}
+      <div className="cs-shell__body">
+        <header className="cs-topbar">
+          <div className="cs-topbar__left">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="cs-mobile-only"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open navigation"
+            >
+              ☰
+            </Button>
+            <nav className="cs-topbar__breadcrumb" aria-label="Breadcrumb">
+              <span className="cs-desktop-only">Cyber Sentinel</span>
+              <span className="cs-desktop-only" aria-hidden="true">/</span>
+              <span className="cs-desktop-only">{currentNav.group}</span>
+              <span className="cs-desktop-only" aria-hidden="true">/</span>
+              <span className="cs-topbar__breadcrumb-current">{currentNav.label}</span>
+            </nav>
+          </div>
+
+          <div className="cs-topbar__right">
+            <button
+              type="button"
+              className="cs-cmd-trigger"
+              onClick={() => setCmdOpen(true)}
+              aria-label="Open command palette"
+            >
+              <span>Search…</span>
+              <span className="cs-kbd cs-desktop-only">Ctrl+K</span>
+            </button>
+
+            <Badge variant={wsBadgeVariant} dot mono className="cs-desktop-only">
+              {wsBadgeText}
+            </Badge>
+
+            {/* Notification Bell */}
+            <div className="cs-menu-anchor" ref={notifRef}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setNotifOpen((o) => !o)}
+                aria-label="Notifications"
+                title="Recent security notifications"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+                {recentAlerts.length > 0 && (
+                  <span className="cs-mono" style={{ fontSize: '0.7rem' }}>
+                    {recentAlerts.length}
+                  </span>
+                )}
+              </Button>
+
+              {notifOpen && (
+                <div className="cs-popover" role="menu">
+                  <div className="cs-popover__header">
+                    <span>Live Notifications</span>
+                    <Badge variant="neutral" mono>{recentAlerts.length}</Badge>
                   </div>
-                ))
-              ) : (
-                <div style={{ padding: 24, textAlign: 'center', color: '#64748b', fontSize: 13 }}>
-                  No matching modules found for "{cmdSearch}"
+                  {recentAlerts.length === 0 ? (
+                    <div style={{ padding: 16, fontSize: '0.8125rem', color: 'var(--cs-text-muted)' }}>
+                      No recent alerts in stream.
+                    </div>
+                  ) : (
+                    recentAlerts.map((evt, idx) => (
+                      <button
+                        key={evt.id || idx}
+                        type="button"
+                        className="cs-popover__item"
+                        onClick={() => {
+                          setNotifOpen(false);
+                          navigate('/incidents');
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {evt.attackType || evt.type || 'Telemetry Event'}
+                          </div>
+                          <div className="cs-mono" style={{ fontSize: '0.72rem', color: 'var(--cs-text-muted)' }}>
+                            {evt.ip || evt.sourceIp || 'local'}
+                          </div>
+                        </div>
+                        <SeverityPill severity={evt.severity || 'INFO'} showDot={false} />
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Theme Toggle */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onToggleTheme}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            >
+              {theme === 'dark' ? '☀' : '☾'}
+            </Button>
+
+            {/* User Menu */}
+            <div className="cs-menu-anchor" ref={userMenuRef}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setUserMenuOpen((o) => !o)}
+                aria-expanded={userMenuOpen}
+              >
+                <span style={{ maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {user?.name || user?.email || 'Operator'}
+                </span>
+                <Badge variant="accent" mono className="cs-desktop-only">{roleLabel}</Badge>
+              </Button>
+
+              {userMenuOpen && (
+                <div className="cs-popover" role="menu">
+                  <div className="cs-popover__header">
+                    <span>{user?.email || 'Signed in'}</span>
+                    <Badge variant="accent" mono>{roleLabel}</Badge>
+                  </div>
+                  <button
+                    type="button"
+                    className="cs-popover__item"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      navigate('/profile');
+                    }}
+                  >
+                    <span>Operator Profile & Settings</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="cs-popover__item"
+                    style={{ color: 'var(--cs-sev-critical)' }}
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      logout();
+                    }}
+                  >
+                    <span>Sign Out</span>
+                  </button>
                 </div>
               )}
             </div>
           </div>
+        </header>
+
+        <main className="cs-main">{children}</main>
+      </div>
+
+      {/* Command Palette Modal (Ctrl/Cmd+K) */}
+      <Modal
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        title="Command Palette"
+        size="md"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--cs-space-3)' }}>
+          <input
+            ref={cmdInputRef}
+            type="text"
+            value={cmdQuery}
+            onChange={(e) => setCmdQuery(e.target.value)}
+            placeholder="Jump to module or run action…"
+            style={{
+              width: '100%',
+              padding: '10px 12px',
+              borderRadius: 'var(--cs-radius-md)',
+              border: '1px solid var(--cs-border-default)',
+              background: 'var(--cs-bg-elevated)',
+              color: 'var(--cs-text-primary)',
+              fontFamily: 'var(--cs-font-sans)',
+              fontSize: '0.875rem',
+            }}
+          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 320, overflowY: 'auto' }}>
+            {filteredCommands.length === 0 ? (
+              <div style={{ padding: 16, textAlign: 'center', color: 'var(--cs-text-muted)', fontSize: '0.875rem' }}>
+                No matching commands
+              </div>
+            ) : (
+              filteredCommands.map((cmd) => (
+                <button
+                  key={cmd.id}
+                  type="button"
+                  className="cs-popover__item"
+                  style={{ borderRadius: 'var(--cs-radius-md)', borderBottom: 'none' }}
+                  onClick={() => {
+                    setCmdOpen(false);
+                    cmd.action();
+                  }}
+                >
+                  <span>{cmd.label}</span>
+                  <Badge variant="neutral">{cmd.category}</Badge>
+                </button>
+              ))
+            )}
+          </div>
         </div>
+      </Modal>
+
+      {/* Optional Legacy OS Skin (Off by default — enabled only in Profile) */}
+      {osSkin === 'macos' && (
+        <Suspense fallback={null}>
+          <MacMenuBar />
+          <MacDock />
+        </Suspense>
       )}
 
-      {/* ── 5. PLATFORM ONBOARDING TOUR ─────────────────────────────────── */}
-      {showTour && <MacHelpTour onClose={() => setShowTour(false)} />}
+      <AIBubble />
     </div>
   );
 }
