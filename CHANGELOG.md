@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [1.1.0] - 2026-11-28
+
+### Calm Command Center Redesign & Production Hardening
+
+#### Added
+- **Design System (`src/styles/tokens.css`, `src/styles/ui.css`, `src/components/ui/`)**:
+  - 12 reusable UI primitives (`Button`, `Card`, `Badge`, `SeverityPill`, `StatCard`, `DataTable`, `Skeleton`, `Modal`/`Drawer`, `Tabs`, `Toast`, `EmptyState`, `PageHeader`) with full Dark & Light themes and zero hard-coded colours.
+  - Dev-only `/design-system` showcase page.
+- **Responsive App Shell (`Layout.jsx`)**:
+  - Collapsible grouped sidebar (`Monitor`, `Investigate`, `Defend`, `Assistant`) with RBAC-aware item visibility, mobile drawer (`<768px`), `Ctrl/Cmd+K` command palette, WebSocket status indicator, notification bell, and optional legacy OS skin setting in Profile (off by default).
+- **Modular SOC Pages**:
+  - Split `AuthLayout` for Login/Register/Forgot/Reset with inline validation, show/hide password, and non-enumerating password reset responses.
+  - Modularized `Dashboard.jsx` (`KpiRow`, `AttackVolumeChart`, `SeverityBreakdown`, `LiveEventFeed` capped at 100 rows with hover pause & `"Demo data"` labels, `TopSources`, `DeviceHealth`, `ScenarioSimulator`).
+  - Rebuilt `Incidents.jsx` with NIST lifecycle stepper and SHA-256 `"Hash chain verified"` badge, and `Assistant.jsx` with markdown rendering and `"Awaiting human approval"` cards.
+- **Deployment & Resilience**:
+  - `src/api/config.js` single URL/socket resolver, route-level `React.lazy` + `Suspense`, `DEPLOYMENT.md`, and `"Waking up the server…"` cold-start indicator.
+
+#### Changed
+- Tightened production CORS policy in `backend/src/server.js` to exact `CORS_ORIGIN` / `FRONTEND_URL` origins.
+- Guarded JSON fallback persistence (`users.json`, `security_state.json`) when `NODE_ENV=production` and `DATABASE_URL` is set.
+- Updated `render.yaml` to build backend-only (`npm --prefix backend install`) and removed duplicate `frontend/vercel.json`.
+
+---
+
 ## [1.0.0] - 2026-09-16
 
 ### Initial Production-Grade Release

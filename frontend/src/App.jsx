@@ -46,6 +46,45 @@ function PageLoader() {
   );
 }
 
+function ServerWakeBanner() {
+  const [waking, setWaking] = useState(false);
+
+  useEffect(() => {
+    const handler = (e) => setWaking(Boolean(e?.detail?.waking));
+    window.addEventListener('cs-server-waking', handler);
+    return () => window.removeEventListener('cs-server-waking', handler);
+  }, []);
+
+  if (!waking) return null;
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      style={{
+        position: 'fixed',
+        top: 12,
+        left: '50%',
+        transform: 'translateX(-50%)',
+        zIndex: 1300,
+        padding: '8px 16px',
+        borderRadius: 'var(--cs-radius-pill)',
+        background: 'var(--cs-bg-elevated)',
+        border: '1px solid var(--cs-accent-border)',
+        boxShadow: 'var(--cs-shadow-md)',
+        color: 'var(--cs-text-primary)',
+        fontSize: '0.8125rem',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+      }}
+    >
+      <span className="cs-btn__spinner" style={{ color: 'var(--cs-accent)' }} aria-hidden="true" />
+      <span>Waking up the server…</span>
+    </div>
+  );
+}
+
 function AppShell() {
   const [theme, setTheme] = useState(() => localStorage.getItem('cs_theme') || 'dark');
 
@@ -99,6 +138,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ToastProvider>
+        <ServerWakeBanner />
         <AuthProvider>
           <RealTimeProvider>
             <AppShell />

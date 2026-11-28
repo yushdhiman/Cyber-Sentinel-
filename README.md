@@ -1,6 +1,6 @@
 # 🛡️ Cyber Sentinel — Autonomous Incident Response & Threat Monitoring Platform
 
-[![Automated Tests](https://img.shields.io/badge/Test%20Suite-126%20Passed%20%7C%20100%25-brightgreen?style=for-the-badge&logo=jest)](tests/run_all_tests.js)
+[![Automated Tests](https://img.shields.io/badge/Test%20Suite-132%20Passed%20%7C%20100%25-brightgreen?style=for-the-badge&logo=jest)](tests/run_all_tests.js)
 [![Node.js](https://img.shields.io/badge/Runtime-Node.js%20v20%2B-339933?style=for-the-badge&logo=node.js)](https://nodejs.org/)
 [![React](https://img.shields.io/badge/Frontend-React%2018%20%7C%20Vite-61dafb?style=for-the-badge&logo=react)](https://react.dev/)
 [![Database](https://img.shields.io/badge/Database-PostgreSQL%2016-4169e1?style=for-the-badge&logo=postgresql)](https://www.postgresql.org/)

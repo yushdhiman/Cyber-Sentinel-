@@ -65,6 +65,9 @@ function loadDB() {
 }
 
 function saveDB() {
+  if (process.env.NODE_ENV === 'production' && process.env.DATABASE_URL) {
+    return;
+  }
   try {
     const obj = Object.fromEntries(users);
     fs.writeFileSync(DB_PATH, JSON.stringify(obj, null, 2), 'utf8');
