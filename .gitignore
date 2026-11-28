@@ -50,3 +50,8 @@ Thumbs.db
 coverage/
 .nyc_output/
 *.tmp.*
+
+# Vite temp files
+vite.config.js.timestamp*
+*.timestamp-*.mjs
+
